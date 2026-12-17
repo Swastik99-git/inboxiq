@@ -1,0 +1,16 @@
+{
+  "name": "inboxiq-server",
+  "version": "1.0.0",
+  "description": "Backend for InboxIQ: AI triage for a job-search inbox",
+  "type": "module",
+  "scripts": {
+    "triage:samples": "node scripts/triage-samples.js"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "dependencies": {
+    "openai": "^6.49.0",
+    "zod": "^4.6.7"
+  }
+}
