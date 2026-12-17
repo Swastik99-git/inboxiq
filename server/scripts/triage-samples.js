@@ -1,4 +1,5 @@
-// Milestone 1: triage the made-up sample emails and print the results.
+// Triage the made-up sample emails and print the results.
+// Since Milestone 2, broken answers are retried (up to 3 tries) and every failed try is shown.
 // Run:   npm run triage:samples          (all emails)
 //        npm run triage:samples -- s6    (just one, by id)
 
@@ -21,23 +22,21 @@ for (const email of emails) {
   try {
     const result = await triageEmail(email);
     const { meta } = result;
-    console.log(`(${meta.promptVersion}, ${meta.model}, ${meta.ms} ms, ${meta.usage?.total_tokens ?? "?"} tokens)`);
+    console.log(`(${meta.promptVersion}, ${meta.model}, ${meta.ms} ms, ${meta.usage.total_tokens} tokens, ${meta.attempts} attempt(s))`);
+    for (const f of result.failedAttempts) console.log(`   ↻ attempt ${f.attempt} failed: ${f.error}`);
     if (result.ok) {
       console.log(JSON.stringify(result.data, null, 2));
       const { category, priority, sentiment, company } = result.data;
-      summary.push({ id: email.id, category, priority, sentiment, company });
+      summary.push({ id: email.id, category, priority, sentiment, company, attempts: meta.attempts });
     } else {
       failures++;
       console.log(`❌ ${result.error}\nRaw answer: ${result.raw}`);
-      summary.push({ id: email.id, category: "FAILED" });
+      summary.push({ id: email.id, category: "FAILED", attempts: meta.attempts });
     }
   } catch (err) {
     // Network errors, wrong API key, rate limits, Ollama not running...
     failures++;
     console.log(`❌ Request failed: ${err.status ?? ""} ${err.message}`);
-    // Groq rejects answers that break the schema and shows what the model tried to write.
-    const attempt = err.error?.failed_generation;
-    if (attempt) console.log(`   Model's rejected attempt: ${String(attempt).slice(0, 500)}`);
     summary.push({ id: email.id, category: "ERROR" });
   }
 }

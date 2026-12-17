@@ -3,22 +3,26 @@
 import OpenAI from "openai";
 import { env } from "../config/env.js";
 
-const client = new OpenAI({ baseURL: env.LLM_BASE_URL, apiKey: env.LLM_API_KEY });
+// The openai package retries network errors, 429 (rate limit) and 5xx errors by
+// itself, waiting as long as the provider's "retry-after" hint says. Groq's free tier
+// allows only ~1000 OUTPUT tokens per minute for qwen (hidden thinking tokens count),
+// so a handful of emails in a row can hit 429: we allow 5 retries instead of the default 2.
+// Our OWN retry in triage.service.js handles a different problem: answers that arrive but are WRONG.
+const client = new OpenAI({ baseURL: env.LLM_BASE_URL, apiKey: env.LLM_API_KEY, maxRetries: 5 });
 
 /**
  * Asks the model for JSON that follows a JSON Schema ("structured outputs").
  * Returns the raw text plus details. It does NOT validate: that is the caller's job.
+ *
+ * @param {{ role: string, content: string }[]} messages  system + user (+ earlier attempts on a retry)
  */
-export async function completeJson({ systemPrompt, userMessage, schemaName, jsonSchema, model = env.LLM_MODEL }) {
+export async function completeJson({ messages, schemaName, jsonSchema, model = env.LLM_MODEL }) {
   const response = await client.chat.completions.create({
     model,
     temperature: 0, // triage should be repeatable, not creative
     // Generous limit: some models "think" with hidden tokens that count toward it.
     max_tokens: 2000,
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: userMessage },
-    ],
+    messages,
     response_format: {
       type: "json_schema",
       json_schema: { name: schemaName, schema: jsonSchema, strict: true },
@@ -32,4 +36,13 @@ export async function completeJson({ systemPrompt, userMessage, schemaName, json
     usage: response.usage,
     model: response.model,
   };
+}
+
+/**
+ * True when the provider itself rejected the model's answer for breaking the schema
+ * (Groq: HTTP 400, code "json_validate_failed", with the bad text in failed_generation).
+ * That's worth a retry. A 400 for any other reason (bad model name...) is not.
+ */
+export function isSchemaRejection(err) {
+  return err?.status === 400 && (err.error?.code === "json_validate_failed" || err.error?.failed_generation != null);
 }
