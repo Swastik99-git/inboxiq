@@ -9,15 +9,19 @@
     "triage:samples": "node scripts/triage-samples.js",
     "demo:retry": "node scripts/demo-retry.js",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "gmail:auth": "node scripts/gmail-auth.js",
+    "gmail:import": "node scripts/gmail-import.js"
   },
   "engines": {
     "node": ">=20.12"
   },
   "dependencies": {
+    "@googleapis/gmail": "^18.0.0",
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
+    "google-auth-library": "^10.9.1",
     "helmet": "^8.3.1",
     "mongoose": "^9.13.6",
     "openai": "^6.49.0",

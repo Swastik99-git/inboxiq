@@ -11,12 +11,14 @@ const triageSchema = new mongoose.Schema(
   {
     // Which browser owns this entry (see middleware/clientId.js).
     clientId: { type: String, required: true, index: true },
-    source: { type: String, enum: ["paste"], default: "paste" }, // "gmail" arrives in Milestone 4
+    source: { type: String, enum: ["paste", "gmail"], default: "paste" },
+    gmailId: { type: String }, // only for source "gmail": stops the same message being imported twice
 
     email: {
       from: { type: String, default: "" },
       subject: { type: String, default: "" },
       body: { type: String, required: true },
+      date: { type: Date, default: null }, // when the email arrived (Gmail import only)
     },
 
     // The AI's answer, already checked by Zod (same fields as TriageSchema).
@@ -48,5 +50,12 @@ const triageSchema = new mongoose.Schema(
 
 // The dashboard query: "my emails, most important first, newest first".
 triageSchema.index({ clientId: 1, priorityRank: 1, createdAt: -1 });
+
+// One Gmail message can be saved only once per owner. "partial" = the rule only
+// applies to entries that HAVE a gmailId (pasted emails don't).
+triageSchema.index(
+  { clientId: 1, gmailId: 1 },
+  { unique: true, partialFilterExpression: { gmailId: { $type: "string" } } }
+);
 
 export const Triage = mongoose.model("Triage", triageSchema);

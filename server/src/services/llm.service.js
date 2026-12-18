@@ -1,42 +1,63 @@
-// The ONLY file that talks to the LLM provider (same rule as Project 1).
+// The ONLY file that talks to LLM providers (same rule as Project 1).
 
 import OpenAI from "openai";
 import { env } from "../config/env.js";
 
-// The openai package retries network errors, 429 (rate limit) and 5xx errors by
-// itself, waiting as long as the provider's "retry-after" hint says. Groq's free tier
-// allows only ~1000 OUTPUT tokens per minute for qwen (hidden thinking tokens count),
-// so a handful of emails in a row can hit 429: we allow 5 retries instead of the default 2.
-// Our OWN retry in triage.service.js handles a different problem: answers that arrive but are WRONG.
-const client = new OpenAI({ baseURL: env.LLM_BASE_URL, apiKey: env.LLM_API_KEY, maxRetries: 5 });
-
 /**
- * Asks the model for JSON that follows a JSON Schema ("structured outputs").
- * Returns the raw text plus details. It does NOT validate: that is the caller's job.
+ * Creates a completeJson() function bound to one provider + model.
  *
- * @param {{ role: string, content: string }[]} messages  system + user (+ earlier attempts on a retry)
+ * The openai package retries network errors, 429 (rate limit) and 5xx errors by
+ * itself, waiting as long as the provider's "retry-after" hint says. Groq's free tier
+ * allows only ~1000 OUTPUT tokens per minute for qwen (hidden thinking tokens count),
+ * so a handful of emails in a row can hit 429: we allow 5 retries instead of the default 2.
+ * Our OWN retry in triage.service.js handles a different problem: answers that arrive but are WRONG.
  */
-export async function completeJson({ messages, schemaName, jsonSchema, model = env.LLM_MODEL }) {
-  const response = await client.chat.completions.create({
-    model,
-    temperature: 0, // triage should be repeatable, not creative
-    // Generous limit: some models "think" with hidden tokens that count toward it.
-    max_tokens: 2000,
-    messages,
-    response_format: {
-      type: "json_schema",
-      json_schema: { name: schemaName, schema: jsonSchema, strict: true },
-    },
-  });
+export function createCompleteJson({ baseURL, apiKey, model }) {
+  const client = new OpenAI({ baseURL, apiKey, maxRetries: 5 });
 
-  const choice = response.choices[0];
-  return {
-    text: choice.message.content ?? "",
-    finishReason: choice.finish_reason, // "length" = cut off, JSON will be broken
-    usage: response.usage,
-    model: response.model,
+  /**
+   * Asks the model for JSON that follows a JSON Schema ("structured outputs").
+   * Returns the raw text plus details. It does NOT validate: that is the caller's job.
+   *
+   * @param {{ role: string, content: string }[]} messages  system + user (+ earlier attempts on a retry)
+   */
+  return async function completeJson({ messages, schemaName, jsonSchema }) {
+    const response = await client.chat.completions.create({
+      model,
+      temperature: 0, // triage should be repeatable, not creative
+      // Generous limit: some models "think" with hidden tokens that count toward it.
+      max_tokens: 2000,
+      messages,
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: schemaName, schema: jsonSchema, strict: true },
+      },
+    });
+
+    const choice = response.choices[0];
+    return {
+      text: choice.message.content ?? "",
+      finishReason: choice.finish_reason, // "length" = cut off, JSON will be broken
+      usage: response.usage,
+      model: response.model,
+    };
   };
 }
+
+// The default model from .env (Groq or Ollama): used by the API and the sample scripts.
+export const completeJson = createCompleteJson({
+  baseURL: env.LLM_BASE_URL,
+  apiKey: env.LLM_API_KEY,
+  model: env.LLM_MODEL,
+});
+
+// The LOCAL model: the only one allowed to see your real emails (Gmail import).
+// Ollama ignores the API key, but the openai package needs some value.
+export const completeJsonLocal = createCompleteJson({
+  baseURL: env.LOCAL_LLM_BASE_URL,
+  apiKey: "ollama",
+  model: env.LOCAL_LLM_MODEL,
+});
 
 /**
  * True when the provider itself rejected the model's answer for breaking the schema

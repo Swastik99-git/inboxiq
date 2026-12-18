@@ -32,6 +32,13 @@ const envSchema = z.object({
   LLM_BASE_URL: z.string().url(),
   LLM_API_KEY: z.string().min(1),
   LLM_MODEL: z.string().min(1),
+
+  // Gmail import (Milestone 4) ALWAYS uses this local model, whatever LLM_* says,
+  // so real emails can't reach a cloud AI by mistake. (privacyGuard.js double-checks.)
+  LOCAL_LLM_BASE_URL: z.string().url().default("http://localhost:11434/v1"),
+  LOCAL_LLM_MODEL: z.string().min(1).default("llama3.2:3b"),
+  // Whose dashboard imported emails go to: the X-Client-Id your browser will use.
+  OWNER_CLIENT_ID: z.uuid().optional(),
 });
 
 const result = envSchema.safeParse(process.env);

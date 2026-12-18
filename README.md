@@ -16,6 +16,10 @@ Project 2 of my AI-engineering roadmap (Phase 2: prompt engineering and structur
 - Cloud free tiers (Groq) are used **only with those made-up emails**.
 - Real emails (Gmail import, Milestone 4) are processed only with **local Ollama** and stored only in
   **local MongoDB**, so they never leave the PC. The deployed demo uses made-up emails only.
+- This is **enforced in code**: `gmail:import` always uses `LOCAL_LLM_*` (never the `LLM_*` cloud
+  settings), and a privacy guard refuses to run unless the model and the database are on `localhost`.
+- Gmail access is **read-only** (`gmail.readonly`). The OAuth client and token live in
+  `server/.secrets/` (gitignored).
 
 ## How it works
 
@@ -52,6 +56,8 @@ sample email ──▶ prompt v1 (rules + email inside <email> XML tags)
 | `server/src/routes/triage.routes.js` | The four `/api/triage` endpoints. A triage that fails 3 times returns `502` and saves nothing. |
 | `server/src/models/Triage.js` | Mongoose model: the email, the validated result, `priorityRank` (urgent = 0 … low = 3, because MongoDB would sort the words alphabetically) and how it was made (prompt version, model, attempts, tokens). |
 | `server/src/schemas/email.schema.js` | Zod rules for what a client may send (body required, max 20,000 characters). |
+| `server/src/gmail/` | Gmail import: `auth.js` (OAuth, read-only), `parse.js` (Gmail message → from/subject/body: MIME parts, base64url, HTML → text), `privacyGuard.js` (local-only check), `import.service.js` (fetch → triage → save, skipping emails already imported). |
+| `server/scripts/gmail-auth.js`, `gmail-import.js` | One-time Gmail login, and the import. Setup steps: [docs/gmail-setup.md](docs/gmail-setup.md). |
 | `server/scripts/triage-samples.js` | Runs the samples and prints each result, its retries and a summary table. |
 | `server/scripts/demo-retry.js` | Breaks the output **on purpose** with a real model (a sabotaged prompt) and shows Zod + retry fixing it. |
 | `server/tests/` | Vitest tests with a **fake LLM** (free, no network): schema-breaking tests, the retry flow, and API tests with Supertest against a separate `inboxiq-test` database. |
@@ -66,7 +72,11 @@ npm run dev               # the API on http://localhost:5000 (needs local MongoD
 npm run triage:samples    # all six samples, no server needed
 npm run triage:samples -- s6   # one email by id
 npm run demo:retry        # watch a broken answer get caught and fixed
-npm test                  # 42 tests, no API key needed (needs local MongoDB)
+npm test                  # 58 tests, no API key or Gmail needed (needs local MongoDB)
+
+# Your real Gmail (local only): first follow docs/gmail-setup.md
+npm run gmail:auth        # once (and again every 7 days)
+npm run gmail:import -- --days 7 --max 20
 ```
 
 ## What Milestone 1 showed (2026-12-17)
@@ -100,12 +110,22 @@ npm test                  # 42 tests, no API key needed (needs local MongoDB)
   so a later test failed in a confusing place. Fix: the limiter is skipped when `NODE_ENV=test`, and every
   test setup now checks for `201` straight away, so a failure shows where it really happened.
 
+## What Milestone 4 showed (2026-12-18)
+
+- The newest Google packages (`@googleapis/gmail` 22, `google-auth-library` 11) **need Node 22+**. On
+  Node 20, npm installs the older majors (18 and 10), which work but bring 6 moderate `npm audit`
+  warnings from old helper packages (`glob`, `minimatch`, `rimraf`). Node 20 has been end-of-life since April 2026.
+- A rule written in a memo can be forgotten; a rule in code can't. "Real emails stay local" is now a
+  privacy guard with its own tests.
+- Gmail messages are trees of MIME parts with base64url bodies; most have both a plain and an HTML
+  version, and attachments must be skipped. All of that is tested with made-up messages.
+
 ## Progress
 
 - [x] **Milestone 1:** prompt v1 + JSON-schema output on made-up sample emails
 - [x] **Milestone 2:** Zod validation + retry (break the schema on purpose)
 - [x] **Milestone 3:** Express `POST /api/triage` + MongoDB + tests
-- [ ] Milestone 4: Gmail import, read-only (`gmail.readonly`), local only: Ollama + local MongoDB, token gitignored
+- [x] **Milestone 4:** Gmail import, read-only (`gmail.readonly`), local only: Ollama + local MongoDB, token gitignored (tested with made-up Gmail data; first run on a real inbox still pending)
 - [ ] Milestone 5: eval set of 20 labelled made-up emails + eval script; score v1
 - [ ] Milestone 6: prompt v2 (few-shot) beats v1; prompt versioning
 - [ ] Milestone 7: React dashboard sorted by priority (job tracker)
@@ -115,4 +135,4 @@ npm test                  # 42 tests, no API key needed (needs local MongoDB)
 ## Stack (all ₹0)
 
 Node 20, `openai` npm package (against Groq or Ollama), Zod 4, Express 5, Mongoose 9, helmet, cors,
-express-rate-limit, Vitest + Supertest. Coming later: React 19 + Vite + Tailwind v4; Vercel + Render + MongoDB Atlas M0.
+express-rate-limit, `@googleapis/gmail` + `google-auth-library`, Vitest + Supertest. Coming later: React 19 + Vite + Tailwind v4; Vercel + Render + MongoDB Atlas M0.
