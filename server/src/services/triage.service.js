@@ -7,7 +7,7 @@
 //   attempt 2 = same messages + the bad answer + "this was wrong because ..."
 //                  ...up to maxAttempts, then return { ok: false, error, attempts }
 
-import * as promptV1 from "../prompts/triage.v1.js";
+import { getPrompt } from "../prompts/index.js";
 import { TriageSchema, triageJsonSchema, describeIssues } from "../schemas/triage.schema.js";
 import { completeJson, isSchemaRejection } from "./llm.service.js";
 
@@ -39,7 +39,7 @@ export function checkAnswer({ text, finishReason }) {
  * @param {number} [options.maxAttempts]  total tries, including the first one
  * @param {Function} [options.complete]   the LLM call; tests pass a fake one here
  */
-export async function triageEmail(email, { prompt = promptV1, maxAttempts = 3, complete = completeJson } = {}) {
+export async function triageEmail(email, { prompt = getPrompt(), maxAttempts = 3, complete = completeJson } = {}) {
   const started = Date.now();
   const messages = [
     { role: "system", content: prompt.systemPrompt },

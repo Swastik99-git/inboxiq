@@ -1,0 +1,498 @@
+{
+  "date": "2026-12-18T17:30:39.951Z",
+  "promptVersion": "v1",
+  "model": "qwen/qwen3.8-27b",
+  "summary": {
+    "total": 20,
+    "failed": 0,
+    "category": {
+      "correct": 20,
+      "pct": 100
+    },
+    "priority": {
+      "correct": 19,
+      "pct": 95
+    },
+    "priorityClose": {
+      "correct": 20,
+      "pct": 100
+    },
+    "needsReply": {
+      "correct": 20,
+      "pct": 100
+    },
+    "allCorrect": {
+      "correct": 19,
+      "pct": 95
+    },
+    "missedImportant": {
+      "count": 0,
+      "outOf": 10
+    }
+  },
+  "avgMs": 9020,
+  "avgAttempts": 1.5,
+  "totalTokens": 15507,
+  "rows": [
+    {
+      "id": "e01",
+      "expected": {
+        "category": "interview_invite",
+        "priority": "urgent",
+        "needsReply": true
+      },
+      "predicted": {
+        "category": "interview_invite",
+        "priority": "urgent",
+        "needsReply": true
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e02",
+      "expected": {
+        "category": "interview_invite",
+        "priority": "high",
+        "needsReply": true
+      },
+      "predicted": {
+        "category": "interview_invite",
+        "priority": "urgent",
+        "needsReply": true
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": false,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": false,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e03",
+      "expected": {
+        "category": "interview_invite",
+        "priority": "urgent",
+        "needsReply": true
+      },
+      "predicted": {
+        "category": "interview_invite",
+        "priority": "urgent",
+        "needsReply": true
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e04",
+      "expected": {
+        "category": "recruiter_outreach",
+        "priority": "high",
+        "needsReply": true
+      },
+      "predicted": {
+        "category": "recruiter_outreach",
+        "priority": "high",
+        "needsReply": true
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e05",
+      "expected": {
+        "category": "recruiter_outreach",
+        "priority": "high",
+        "needsReply": true
+      },
+      "predicted": {
+        "category": "recruiter_outreach",
+        "priority": "high",
+        "needsReply": true
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e06",
+      "expected": {
+        "category": "assessment",
+        "priority": "urgent",
+        "needsReply": false
+      },
+      "predicted": {
+        "category": "assessment",
+        "priority": "urgent",
+        "needsReply": false
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e07",
+      "expected": {
+        "category": "assessment",
+        "priority": "high",
+        "needsReply": false
+      },
+      "predicted": {
+        "category": "assessment",
+        "priority": "high",
+        "needsReply": false
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e08",
+      "expected": {
+        "category": "offer",
+        "priority": "urgent",
+        "needsReply": true
+      },
+      "predicted": {
+        "category": "offer",
+        "priority": "urgent",
+        "needsReply": true
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e09",
+      "expected": {
+        "category": "rejection",
+        "priority": "low",
+        "needsReply": false
+      },
+      "predicted": {
+        "category": "rejection",
+        "priority": "low",
+        "needsReply": false
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e10",
+      "expected": {
+        "category": "rejection",
+        "priority": "low",
+        "needsReply": false
+      },
+      "predicted": {
+        "category": "rejection",
+        "priority": "low",
+        "needsReply": false
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e11",
+      "expected": {
+        "category": "application_received",
+        "priority": "low",
+        "needsReply": false
+      },
+      "predicted": {
+        "category": "application_received",
+        "priority": "low",
+        "needsReply": false
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e12",
+      "expected": {
+        "category": "application_received",
+        "priority": "low",
+        "needsReply": false
+      },
+      "predicted": {
+        "category": "application_received",
+        "priority": "low",
+        "needsReply": false
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e13",
+      "expected": {
+        "category": "job_alert",
+        "priority": "low",
+        "needsReply": false
+      },
+      "predicted": {
+        "category": "job_alert",
+        "priority": "low",
+        "needsReply": false
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e14",
+      "expected": {
+        "category": "job_alert",
+        "priority": "low",
+        "needsReply": false
+      },
+      "predicted": {
+        "category": "job_alert",
+        "priority": "low",
+        "needsReply": false
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e15",
+      "expected": {
+        "category": "job_alert",
+        "priority": "low",
+        "needsReply": false
+      },
+      "predicted": {
+        "category": "job_alert",
+        "priority": "low",
+        "needsReply": false
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e16",
+      "expected": {
+        "category": "other",
+        "priority": "low",
+        "needsReply": false
+      },
+      "predicted": {
+        "category": "other",
+        "priority": "low",
+        "needsReply": false
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e17",
+      "expected": {
+        "category": "other",
+        "priority": "low",
+        "needsReply": false
+      },
+      "predicted": {
+        "category": "other",
+        "priority": "low",
+        "needsReply": false
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e18",
+      "expected": {
+        "category": "recruiter_outreach",
+        "priority": "urgent",
+        "needsReply": true
+      },
+      "predicted": {
+        "category": "recruiter_outreach",
+        "priority": "urgent",
+        "needsReply": true
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e19",
+      "expected": {
+        "category": "interview_invite",
+        "priority": "high",
+        "needsReply": false
+      },
+      "predicted": {
+        "category": "interview_invite",
+        "priority": "high",
+        "needsReply": false
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    },
+    {
+      "id": "e20",
+      "expected": {
+        "category": "other",
+        "priority": "medium",
+        "needsReply": false
+      },
+      "predicted": {
+        "category": "other",
+        "priority": "medium",
+        "needsReply": false
+      },
+      "error": null,
+      "mark": {
+        "failed": false,
+        "category": true,
+        "priority": true,
+        "priorityClose": true,
+        "needsReply": true,
+        "allCorrect": true,
+        "missedImportant": false
+      }
+    }
+  ]
+}

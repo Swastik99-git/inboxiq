@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "gmail:auth": "node scripts/gmail-auth.js",
-    "gmail:import": "node scripts/gmail-import.js"
+    "gmail:import": "node scripts/gmail-import.js",
+    "eval": "node scripts/eval.js"
   },
   "engines": {
     "node": ">=22"
