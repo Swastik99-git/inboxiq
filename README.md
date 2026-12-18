@@ -116,6 +116,8 @@ npm run gmail:import -- --days 7 --max 20
   Node 20 (end-of-life since April 2026) npm quietly installed older majors with 6 moderate `npm audit`
   warnings. After switching to **Node 26 LTS** (with nvm-windows) the latest versions install with
   **0 vulnerabilities**. `engines` now says `node >= 22`.
+- **First real run (2026-12-18):** 3 emails imported with `llama3.2:3b`, all on the first attempt, at
+  **~98 s per email** (slower than the ~40 s on short samples: real emails are longer, and free RAM is low).
 - A rule written in a memo can be forgotten; a rule in code can't. "Real emails stay local" is now a
   privacy guard with its own tests.
 - Gmail messages are trees of MIME parts with base64url bodies; most have both a plain and an HTML
@@ -126,7 +128,7 @@ npm run gmail:import -- --days 7 --max 20
 - [x] **Milestone 1:** prompt v1 + JSON-schema output on made-up sample emails
 - [x] **Milestone 2:** Zod validation + retry (break the schema on purpose)
 - [x] **Milestone 3:** Express `POST /api/triage` + MongoDB + tests
-- [x] **Milestone 4:** Gmail import, read-only (`gmail.readonly`), local only: Ollama + local MongoDB, token gitignored (tested with made-up Gmail data; first run on a real inbox still pending)
+- [x] **Milestone 4:** Gmail import, read-only (`gmail.readonly`), local only: Ollama + local MongoDB, token gitignored (tested with made-up Gmail data, then run on my real inbox)
 - [ ] Milestone 5: eval set of 20 labelled made-up emails + eval script; score v1
 - [ ] Milestone 6: prompt v2 (few-shot) beats v1; prompt versioning
 - [ ] Milestone 7: React dashboard sorted by priority (job tracker)

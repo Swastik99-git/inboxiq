@@ -6,7 +6,7 @@
 //
 // Real emails stay on this PC: the privacy guard refuses to run unless both the model
 // (LOCAL_LLM_BASE_URL) and the database (MONGODB_URI) are local.
-// Slow on purpose: llama3.2:3b on this laptop takes ~40 s per email.
+// Slow on purpose: llama3.2:3b on this laptop takes ~40–100 s per email.
 
 import { parseArgs } from "node:util";
 import { gmail as gmailApi } from "@googleapis/gmail";
@@ -54,7 +54,7 @@ await connectDB(env.MONGODB_URI);
 
 const query = buildQuery({ days, extra: args.query });
 console.log(`📥 Gmail search: "${query}" (max ${max})`);
-console.log(`🤖 Model: ${env.LOCAL_LLM_MODEL} (local). About 40 s per email: grab a chai.\n`);
+console.log(`🤖 Model: ${env.LOCAL_LLM_MODEL} (local). About 40–100 s per email: grab a chai.\n`);
 
 const triage = (email) => triageEmail(email, { complete: completeJsonLocal });
 

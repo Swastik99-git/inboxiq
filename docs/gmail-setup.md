@@ -69,7 +69,7 @@ npm run gmail:import                    # last 3 days, up to 10 emails
 npm run gmail:import -- --days 7 --max 20
 ```
 
-Each email takes ~40 seconds on this laptop. Running it again skips emails that were already imported.
+Each email takes ~40–100 seconds on this laptop. Running it again skips emails that were already imported.
 
 ## Remove access any time
 
