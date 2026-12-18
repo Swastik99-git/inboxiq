@@ -1,5 +1,5 @@
 // Reads and CHECKS environment variables once, at startup ("fail fast"),
-// the same pattern as Project 1. More variables (MongoDB, PORT) come in later milestones.
+// the same pattern as Project 1.
 
 import { existsSync } from "node:fs";
 import { z } from "zod";
@@ -8,7 +8,26 @@ if (process.env.NODE_ENV !== "test" && existsSync(".env")) {
   process.loadEnvFile(".env");
 }
 
+// "a,b , c" → ["a", "b", "c"]. Missing or empty → the fallback list.
+// (Zod 4 gotcha from Project 1: a .default() value SKIPS .transform(),
+// so "missing" is handled inside the transform instead.)
+const commaList = (fallback) =>
+  z
+    .string()
+    .optional()
+    .transform((s) => {
+      const items = (s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+      return items.length ? items : fallback;
+    });
+
 const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+  PORT: z.coerce.number().default(5000),
+  // Which websites may call this API from a browser (CORS). Comma-separated.
+  CLIENT_ORIGIN: commaList(["http://localhost:5173"]),
+  // Local MongoDB for your real emails. Atlas only ever holds the made-up demo data.
+  MONGODB_URI: z.string().startsWith("mongodb", "must be a MongoDB connection string"),
+
   // Any OpenAI-compatible endpoint: Groq (made-up emails only) or local Ollama (your real emails).
   LLM_BASE_URL: z.string().url(),
   LLM_API_KEY: z.string().min(1),

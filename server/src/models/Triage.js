@@ -1,0 +1,52 @@
+// One triaged email: the original email + the AI's validated result + how it was made.
+
+import mongoose from "mongoose";
+import { CATEGORIES, PRIORITIES, SENTIMENTS } from "../schemas/triage.schema.js";
+
+// MongoDB sorts strings alphabetically ("high" < "low" < "medium" < "urgent"),
+// which is NOT importance order. So we also store a number: urgent = 0 ... low = 3.
+export const priorityRank = (priority) => PRIORITIES.indexOf(priority);
+
+const triageSchema = new mongoose.Schema(
+  {
+    // Which browser owns this entry (see middleware/clientId.js).
+    clientId: { type: String, required: true, index: true },
+    source: { type: String, enum: ["paste"], default: "paste" }, // "gmail" arrives in Milestone 4
+
+    email: {
+      from: { type: String, default: "" },
+      subject: { type: String, default: "" },
+      body: { type: String, required: true },
+    },
+
+    // The AI's answer, already checked by Zod (same fields as TriageSchema).
+    result: {
+      category: { type: String, enum: CATEGORIES, required: true },
+      priority: { type: String, enum: PRIORITIES, required: true },
+      sentiment: { type: String, enum: SENTIMENTS, required: true },
+      company: { type: String, default: null },
+      role: { type: String, default: null },
+      deadline: { type: String, default: null },
+      summary: { type: String, required: true },
+      actionItems: { type: [String], default: [] },
+      needsReply: { type: Boolean, required: true },
+      draftReply: { type: String, default: null },
+    },
+    priorityRank: { type: Number, required: true, min: 0, max: PRIORITIES.length - 1 },
+
+    // How the result was made: needed later to compare prompt versions and costs.
+    meta: {
+      promptVersion: String,
+      model: String,
+      attempts: Number,
+      ms: Number,
+      totalTokens: Number,
+    },
+  },
+  { timestamps: true }
+);
+
+// The dashboard query: "my emails, most important first, newest first".
+triageSchema.index({ clientId: 1, priorityRank: 1, createdAt: -1 });
+
+export const Triage = mongoose.model("Triage", triageSchema);

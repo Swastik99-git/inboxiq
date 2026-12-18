@@ -20,6 +20,19 @@ Project 2 of my AI-engineering roadmap (Phase 2: prompt engineering and structur
 ## How it works
 
 ```
+React (Milestone 7) ──▶ POST /api/triage { from, subject, body }
+   Zod checks the request ──▶ triage (below) ──▶ save to MongoDB ──▶ 201 + result
+GET /api/triage            ──▶ your emails, most important first (urgent → low), newest first
+GET /api/triage/:id        ──▶ one entry with the full email
+DELETE /api/triage/:id     ──▶ remove it
+```
+
+Each browser sends an `X-Client-Id` header (a random UUID) and only sees its own entries.
+That keeps demo visitors apart; it is **not** real login.
+
+Inside the triage step:
+
+```
 sample email ──▶ prompt v1 (rules + email inside <email> XML tags)
              ──▶ LLM with response_format: json_schema (schema generated from Zod)
              ──▶ JSON.parse ──▶ Zod safeParse ──▶ result
@@ -35,9 +48,13 @@ sample email ──▶ prompt v1 (rules + email inside <email> XML tags)
 | `server/src/services/llm.service.js` | The only file that talks to the LLM (`openai` package, any OpenAI-compatible endpoint). The package itself retries network errors and 429 rate limits. |
 | `server/src/services/triage.service.js` | Prompt → LLM → parse → validate → retry with feedback. Returns `{ ok, data }` or `{ ok: false, error }`, plus every failed attempt. |
 | `server/data/sample-emails.js` | Six made-up emails, including one with a prompt-injection attempt. |
+| `server/src/app.js`, `src/index.js` | Express app (helmet, CORS, JSON limit, rate limits, 404, error handler) and the entry point that connects MongoDB. |
+| `server/src/routes/triage.routes.js` | The four `/api/triage` endpoints. A triage that fails 3 times returns `502` and saves nothing. |
+| `server/src/models/Triage.js` | Mongoose model: the email, the validated result, `priorityRank` (urgent = 0 … low = 3, because MongoDB would sort the words alphabetically) and how it was made (prompt version, model, attempts, tokens). |
+| `server/src/schemas/email.schema.js` | Zod rules for what a client may send (body required, max 20,000 characters). |
 | `server/scripts/triage-samples.js` | Runs the samples and prints each result, its retries and a summary table. |
 | `server/scripts/demo-retry.js` | Breaks the output **on purpose** with a real model (a sabotaged prompt) and shows Zod + retry fixing it. |
-| `server/tests/` | Vitest tests with a **fake LLM** (free, no network): each one breaks one thing in the schema or the retry flow. |
+| `server/tests/` | Vitest tests with a **fake LLM** (free, no network): schema-breaking tests, the retry flow, and API tests with Supertest against a separate `inboxiq-test` database. |
 
 ## Run it
 
@@ -45,10 +62,11 @@ sample email ──▶ prompt v1 (rules + email inside <email> XML tags)
 cd server
 npm install
 cp .env.example .env      # then add your free Groq key, or switch to Ollama
-npm run triage:samples    # all six samples
+npm run dev               # the API on http://localhost:5000 (needs local MongoDB)
+npm run triage:samples    # all six samples, no server needed
 npm run triage:samples -- s6   # one email by id
 npm run demo:retry        # watch a broken answer get caught and fixed
-npm test                  # 21 tests, no API key needed
+npm test                  # 42 tests, no API key needed (needs local MongoDB)
 ```
 
 ## What Milestone 1 showed (2026-12-17)
@@ -74,11 +92,19 @@ npm test                  # 21 tests, no API key needed
   tokens count). Running the samples twice in a row hit `429`. The `openai` package now retries up to 5 times
   using Groq's "try again in Xs" hint; real throttling comes with bulk mode (Milestone 8).
 
+## What Milestone 3 showed (2026-12-18)
+
+- The API works end to end on Groq: three made-up emails came back `201`, two of them after one retry,
+  and the list came back urgent → low.
+- **A test caught my own rate limit:** the 11th POST in the test file got `429` (limit: 10 per minute),
+  so a later test failed in a confusing place. Fix: the limiter is skipped when `NODE_ENV=test`, and every
+  test setup now checks for `201` straight away, so a failure shows where it really happened.
+
 ## Progress
 
 - [x] **Milestone 1:** prompt v1 + JSON-schema output on made-up sample emails
 - [x] **Milestone 2:** Zod validation + retry (break the schema on purpose)
-- [ ] Milestone 3: Express `POST /api/triage` + MongoDB + tests
+- [x] **Milestone 3:** Express `POST /api/triage` + MongoDB + tests
 - [ ] Milestone 4: Gmail import, read-only (`gmail.readonly`), local only: Ollama + local MongoDB, token gitignored
 - [ ] Milestone 5: eval set of 20 labelled made-up emails + eval script; score v1
 - [ ] Milestone 6: prompt v2 (few-shot) beats v1; prompt versioning
@@ -88,5 +114,5 @@ npm test                  # 21 tests, no API key needed
 
 ## Stack (all ₹0)
 
-Node 20, `openai` npm package (against Groq or Ollama), Zod 4, Vitest. Coming later: Express 5, Mongoose 9,
-React 19 + Vite + Tailwind v4, Supertest; Vercel + Render + MongoDB Atlas M0.
+Node 20, `openai` npm package (against Groq or Ollama), Zod 4, Express 5, Mongoose 9, helmet, cors,
+express-rate-limit, Vitest + Supertest. Coming later: React 19 + Vite + Tailwind v4; Vercel + Render + MongoDB Atlas M0.
