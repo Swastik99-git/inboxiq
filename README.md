@@ -113,8 +113,9 @@ npm run gmail:import -- --days 7 --max 20
 ## What Milestone 4 showed (2026-12-18)
 
 - The newest Google packages (`@googleapis/gmail` 22, `google-auth-library` 11) **need Node 22+**. On
-  Node 20, npm installs the older majors (18 and 10), which work but bring 6 moderate `npm audit`
-  warnings from old helper packages (`glob`, `minimatch`, `rimraf`). Node 20 has been end-of-life since April 2026.
+  Node 20 (end-of-life since April 2026) npm quietly installed older majors with 6 moderate `npm audit`
+  warnings. After switching to **Node 26 LTS** (with nvm-windows) the latest versions install with
+  **0 vulnerabilities**. `engines` now says `node >= 22`.
 - A rule written in a memo can be forgotten; a rule in code can't. "Real emails stay local" is now a
   privacy guard with its own tests.
 - Gmail messages are trees of MIME parts with base64url bodies; most have both a plain and an HTML
@@ -134,5 +135,5 @@ npm run gmail:import -- --days 7 --max 20
 
 ## Stack (all ₹0)
 
-Node 20, `openai` npm package (against Groq or Ollama), Zod 4, Express 5, Mongoose 9, helmet, cors,
+Node 26 LTS (22+ required), `openai` npm package (against Groq or Ollama), Zod 4, Express 5, Mongoose 9, helmet, cors,
 express-rate-limit, `@googleapis/gmail` + `google-auth-library`, Vitest + Supertest. Coming later: React 19 + Vite + Tailwind v4; Vercel + Render + MongoDB Atlas M0.
