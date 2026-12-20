@@ -6,7 +6,7 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import { EmailInputSchema, ListQuerySchema, UpdateTriageSchema } from "../schemas/email.schema.js";
 import { triageEmail } from "../services/triage.service.js";
-import { Triage, priorityRank } from "../models/Triage.js";
+import { Triage, toTriageDoc } from "../models/Triage.js";
 import { HttpError } from "../utils/publicError.js";
 
 export const triageRouter = Router();
@@ -22,19 +22,7 @@ triageRouter.post("/", async (req, res) => {
     throw new HttpError(502, `The AI could not produce a valid triage after ${outcome.meta.attempts} attempts. Please try again.`);
   }
 
-  const doc = await Triage.create({
-    clientId: req.clientId,
-    email,
-    result: outcome.data,
-    priorityRank: priorityRank(outcome.data.priority),
-    meta: {
-      promptVersion: outcome.meta.promptVersion,
-      model: outcome.meta.model,
-      attempts: outcome.meta.attempts,
-      ms: outcome.meta.ms,
-      totalTokens: outcome.meta.usage.total_tokens,
-    },
-  });
+  const doc = await Triage.create(toTriageDoc({ clientId: req.clientId, email, outcome }));
 
   res.status(201).json(doc);
 });

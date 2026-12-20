@@ -33,6 +33,8 @@ GET /api/triage            ──▶ your open emails, most important first (urg
 GET /api/triage/:id        ──▶ one entry with the full email
 PATCH /api/triage/:id      ──▶ { status: "done" | "open" } (job tracker)
 DELETE /api/triage/:id     ──▶ remove it
+POST /api/triage/bulk      ──▶ { emails: [...] } (1–20) → 202 + a job id; triage runs in the background
+GET /api/triage/bulk/:id   ──▶ the job's progress, email by email (the dashboard polls this)
 ```
 
 Each browser sends an `X-Client-Id` header (a random UUID) and only sees its own entries.
@@ -57,6 +59,9 @@ sample email ──▶ prompt v4 (rules + 6 few-shot examples + email inside <em
 | `server/src/services/triage.service.js` | Prompt → LLM → parse → validate → retry with feedback. Returns `{ ok, data }` or `{ ok: false, error }`, plus every failed attempt. |
 | `server/data/sample-emails.js` | Six made-up emails, including one with a prompt-injection attempt. |
 | `server/src/app.js`, `src/index.js` | Express app (helmet, CORS, JSON limit, rate limits, 404, error handler) and the entry point that connects MongoDB. |
+| `server/src/services/rateGate.js` | Reads Groq's `x-ratelimit-*` headers and waits **before** a call that would be refused (tokens per minute), or stops the batch when the **daily** request quota is gone. No headers (Ollama) → never waits. |
+| `server/src/services/batch.js` | `runBatch`: a small worker pool (at most N at once). One failed email never stops the others. |
+| `server/src/services/bulk.service.js` + `models/BulkJob.js` + `routes/bulk.routes.js` | Bulk mode: a job document in MongoDB is the live progress report; jobs cut off by a restart are marked "interrupted"; old jobs expire after 7 days (TTL index). |
 | `server/src/routes/triage.routes.js` | The four `/api/triage` endpoints. A triage that fails 3 times returns `502` and saves nothing. |
 | `server/src/models/Triage.js` | Mongoose model: the email, the validated result, `priorityRank` (urgent = 0 … low = 3, because MongoDB would sort the words alphabetically) and how it was made (prompt version, model, attempts, tokens). |
 | `server/src/schemas/email.schema.js` | Zod rules for what a client may send (body required, max 20,000 characters). |
@@ -114,7 +119,7 @@ npm run gmail:import -- --days 7 --max 20
   don't report usage, so the real cost is a bit higher than the number shown.)
 - **Groq free-tier limit:** about **1,000 output tokens per minute** for `qwen/qwen3.8-27b` (hidden thinking
   tokens count). Running the samples twice in a row hit `429`. The `openai` package now retries up to 5 times
-  using Groq's "try again in Xs" hint; real throttling comes with bulk mode (Milestone 8).
+  using Groq's "try again in Xs" hint; bulk mode (Milestone 8) throttles before calling instead.
 
 ## What Milestone 3 showed (2026-12-18)
 
@@ -211,6 +216,21 @@ A premium-feel redesign of the presentation layer only; the API and data flow ar
   so rows show initial avatars instead. The Inter font is self-hosted for the same reason.
 - New packages: `lucide-react` (icons), `@fontsource-variable/inter` (font files bundled with the app).
 
+## What Milestone 8 showed (2026-12-20)
+
+- **Read the real limits instead of guessing.** Groq's response headers said the free tier gives this model
+  **8,000 tokens per minute** and only **100 requests per day**. With prompt v4 one email costs ~2,250 tokens,
+  so about **3 emails per minute** and at most ~100 emails per day (fewer when retries happen).
+- **Throttle before, not after.** The rate gate reads `x-ratelimit-remaining-tokens` / `-reset-tokens` after each call
+  and pauses *before* the next one if it would not fit. The dashboard shows "Pausing 18s for the rate limit".
+  When the *daily* quota is gone, waiting hours makes no sense: the rest of the batch is marked "skipped".
+- **Async job + polling:** `POST /bulk` answers `202 Accepted` at once; the browser asks for progress every 1.5 s.
+  Results appear in the list while the job runs.
+- **Live run (Groq, 3 made-up emails, concurrency 2):** 3/3 triaged (Urgent, Low, High) in about 2 s,
+  3 AI calls, 6,772 tokens, no pause needed. The pause and "skipped" paths are covered by unit tests with a fake
+  clock (17 tests); they were not triggered live, to save the day's small request quota.
+- `BULK_CONCURRENCY` (default 2) sets how many emails go to the AI at once; use 1 for Ollama on a laptop.
+
 ## Progress
 
 - [x] **Milestone 1:** prompt v1 + JSON-schema output on made-up sample emails
@@ -220,7 +240,7 @@ A premium-feel redesign of the presentation layer only; the API and data flow ar
 - [x] **Milestone 5:** eval set of 20 labelled made-up emails + eval script; score v1
 - [x] **Milestone 6:** prompt versions v2–v4 (rules, few-shot, ordered steps + sandwich) measured against v1. v4 is best on the local model (14/20 vs 11/20), but buried emails stayed at 3. I chose v4 as the default anyway
 - [x] **Milestone 7:** React dashboard sorted by priority (job tracker: To do / Done)
-- [ ] Milestone 8: bulk mode
+- [x] **Milestone 8:** bulk mode (rate-limit aware, live progress)
 - [ ] Milestone 9: eval in CI (GitHub Actions) + deploy a demo with made-up emails only
 
 ## Stack (all ₹0)

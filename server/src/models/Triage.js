@@ -63,3 +63,22 @@ triageSchema.index(
 );
 
 export const Triage = mongoose.model("Triage", triageSchema);
+
+/** The fields for Triage.create() from an email and a successful triageEmail() outcome. */
+export function toTriageDoc({ clientId, email, outcome, source = "paste", gmailId, date }) {
+  return {
+    clientId,
+    source,
+    ...(gmailId ? { gmailId } : {}),
+    email: { from: email.from ?? "", subject: email.subject ?? "", body: email.body, ...(date ? { date } : {}) },
+    result: outcome.data,
+    priorityRank: priorityRank(outcome.data.priority),
+    meta: {
+      promptVersion: outcome.meta.promptVersion,
+      model: outcome.meta.model,
+      attempts: outcome.meta.attempts,
+      ms: outcome.meta.ms,
+      totalTokens: outcome.meta.usage.total_tokens,
+    },
+  };
+}

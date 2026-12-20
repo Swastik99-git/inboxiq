@@ -2,7 +2,7 @@
 // Dependencies are passed in (gmail API, triage function, Triage model), so tests can use fakes.
 
 import { parseGmailMessage } from "./parse.js";
-import { priorityRank } from "../models/Triage.js";
+import { toTriageDoc } from "../models/Triage.js";
 
 /** Gmail search: inbox, last N days, skipping Promotions and Social tabs. Same syntax as the Gmail search box. */
 export function buildQuery({ days = 3, extra = "" } = {}) {
@@ -46,21 +46,9 @@ export async function importGmail({ gmail, triage, Triage }, { clientId, query, 
         continue;
       }
 
-      await Triage.create({
-        clientId,
-        source: "gmail",
-        gmailId,
-        email: { from: email.from, subject: email.subject, body: email.body, date },
-        result: outcome.data,
-        priorityRank: priorityRank(outcome.data.priority),
-        meta: {
-          promptVersion: outcome.meta.promptVersion,
-          model: outcome.meta.model,
-          attempts: outcome.meta.attempts,
-          ms: outcome.meta.ms,
-          totalTokens: outcome.meta.usage.total_tokens,
-        },
-      });
+      await Triage.create(
+        toTriageDoc({ clientId, source: "gmail", gmailId, date, email: { from: email.from, subject: email.subject, body: email.body }, outcome })
+      );
       stats.imported++;
       onProgress({ n, status: "imported", subject: email.subject, result: outcome.data, ms: outcome.meta.ms });
     } catch (err) {

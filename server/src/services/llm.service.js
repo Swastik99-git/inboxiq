@@ -2,14 +2,16 @@
 
 import OpenAI from "openai";
 import { env } from "../config/env.js";
+import { readRateHeaders } from "./rateGate.js";
 
 /**
  * Creates a completeJson() function bound to one provider + model.
  *
  * The openai package retries network errors, 429 (rate limit) and 5xx errors by
  * itself, waiting as long as the provider's "retry-after" hint says. Groq's free tier
- * allows only ~1000 OUTPUT tokens per minute for qwen (hidden thinking tokens count),
- * so a handful of emails in a row can hit 429: we allow 5 retries instead of the default 2.
+ * allows 8000 tokens per minute and 100 requests per DAY (read from its x-ratelimit-*
+ * headers in Milestone 8), so a handful of emails in a row can hit 429: we allow 5
+ * retries instead of the default 2. Bulk mode avoids most 429s with rateGate.js.
  * Our OWN retry in triage.service.js handles a different problem: answers that arrive but are WRONG.
  */
 export function createCompleteJson({ baseURL, apiKey, model }) {
@@ -22,17 +24,20 @@ export function createCompleteJson({ baseURL, apiKey, model }) {
    * @param {{ role: string, content: string }[]} messages  system + user (+ earlier attempts on a retry)
    */
   return async function completeJson({ messages, schemaName, jsonSchema }) {
-    const response = await client.chat.completions.create({
-      model,
-      temperature: 0, // triage should be repeatable, not creative
-      // Generous limit: some models "think" with hidden tokens that count toward it.
-      max_tokens: 2000,
-      messages,
-      response_format: {
-        type: "json_schema",
-        json_schema: { name: schemaName, schema: jsonSchema, strict: true },
-      },
-    });
+    // .withResponse() also gives us the HTTP response, for the rate-limit headers.
+    const { data: response, response: http } = await client.chat.completions
+      .create({
+        model,
+        temperature: 0, // triage should be repeatable, not creative
+        // Generous limit: some models "think" with hidden tokens that count toward it.
+        max_tokens: 2000,
+        messages,
+        response_format: {
+          type: "json_schema",
+          json_schema: { name: schemaName, schema: jsonSchema, strict: true },
+        },
+      })
+      .withResponse();
 
     const choice = response.choices[0];
     return {
@@ -40,6 +45,7 @@ export function createCompleteJson({ baseURL, apiKey, model }) {
       finishReason: choice.finish_reason, // "length" = cut off, JSON will be broken
       usage: response.usage,
       model: response.model,
+      rateLimit: readRateHeaders(http.headers), // null for Ollama (no limits)
     };
   };
 }

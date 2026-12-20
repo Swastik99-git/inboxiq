@@ -26,3 +26,11 @@ export const triageLimiter = rateLimit({
   limit: 10,
   message: { error: "You're triaging emails too fast. Wait a minute and try again." },
 });
+
+// POST /api/triage/bulk: one job is up to 20 emails, so only a few jobs per hour.
+export const bulkLimiter = rateLimit({
+  ...common,
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  message: { error: "Too many bulk triages this hour. Try again later." },
+});

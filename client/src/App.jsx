@@ -7,12 +7,14 @@ import { useTriages } from "./hooks/useTriages.js";
 import { useSnooze } from "./hooks/useSnooze.js";
 import { useTheme } from "./hooks/useTheme.js";
 import { useToasts } from "./hooks/useToasts.js";
+import { useBulkJob } from "./hooks/useBulkJob.js";
 import Sidebar from "./components/Sidebar.jsx";
 import MobileNav from "./components/MobileNav.jsx";
 import TopBar from "./components/TopBar.jsx";
 import EmailList from "./components/EmailList.jsx";
 import Composer from "./components/Composer.jsx";
 import Toasts from "./components/Toasts.jsx";
+import BulkProgress from "./components/BulkProgress.jsx";
 import { VIEWS } from "./components/views.js";
 import { CATEGORY, PRIORITY, PRIORITY_ORDER } from "./utils/labels.js";
 
@@ -45,6 +47,20 @@ export default function App() {
   const [leaving, setLeaving] = useState(() => new Set());
   const [collapsed, setCollapsed] = useState(() => new Set());
   const searchRef = useRef(null);
+
+  // Bulk triage (Milestone 8): new results appear in the list while the job runs.
+  const bulk = useBulkJob({
+    onProgress: () => refresh({ quiet: true }),
+    onFinished: (job) =>
+      push({
+        tone: job.counts.failed || job.counts.skipped ? "error" : "success",
+        message:
+          job.status === "interrupted"
+            ? "Bulk triage was interrupted by a server restart."
+            : `Bulk triage done: ${job.counts.done} triaged${job.counts.failed ? `, ${job.counts.failed} failed` : ""}${job.counts.skipped ? `, ${job.counts.skipped} skipped` : ""}.`,
+        duration: 6000,
+      }),
+  });
 
   // Show a load error as a toast instead of an empty page.
   useEffect(() => {
@@ -93,6 +109,13 @@ export default function App() {
     setCategory("");
     setQuery("");
     setSelectedId(saved._id);
+  }
+
+  async function handleBulk(emails) {
+    await bulk.start(emails);
+    setView("todo");
+    setCategory("");
+    setQuery("");
   }
 
   function markDone(id) {
@@ -229,6 +252,7 @@ export default function App() {
         <TopBar ref={searchRef} query={query} onQuery={setQuery} onTriage={() => setComposerOpen(true)} title={title} count={visible.length} />
 
         <main id="main" className="mx-auto w-full max-w-[960px] flex-1 px-4 pb-16 pt-4 sm:px-6">
+          {bulk.job && <BulkProgress job={bulk.job} onDismiss={bulk.dismiss} />}
           <EmailList
             groups={groups}
             loading={loading}
@@ -267,7 +291,13 @@ export default function App() {
         </main>
       </div>
 
-      <Composer open={composerOpen} onClose={() => setComposerOpen(false)} onSubmit={handleCreate} />
+      <Composer
+        open={composerOpen}
+        onClose={() => setComposerOpen(false)}
+        onSubmit={handleCreate}
+        onSubmitBulk={handleBulk}
+        bulkRunning={bulk.job?.status === "running"}
+      />
       <Toasts toasts={toasts} onDismiss={dismiss} />
     </div>
   );

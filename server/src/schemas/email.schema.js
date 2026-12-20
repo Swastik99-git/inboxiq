@@ -20,3 +20,12 @@ export const ListQuerySchema = z.object({
 // PATCH /api/triage/:id: the only thing you can change is the tracker status.
 // (.strict() rejects unknown fields, so nobody can overwrite the AI result or clientId this way.)
 export const UpdateTriageSchema = z.object({ status: z.enum(["open", "done"]) }).strict();
+
+// POST /api/triage/bulk: 1 to 20 emails in one go.
+export const BULK_MAX = 20;
+export const BulkInputSchema = z.object({
+  emails: z
+    .array(EmailInputSchema)
+    .min(1, "Add at least one email")
+    .max(BULK_MAX, `At most ${BULK_MAX} emails per batch`),
+});

@@ -39,6 +39,10 @@ const envSchema = z.object({
   LOCAL_LLM_MODEL: z.string().min(1).default("llama3.2:3b"),
   // Whose dashboard imported emails go to: the X-Client-Id your browser will use.
   OWNER_CLIENT_ID: z.uuid().optional(),
+
+  // Bulk mode (Milestone 8): how many emails go to the AI at the same time.
+  // 2 suits Groq's free tier (8000 tokens/min ≈ 3 emails/min with prompt v4); use 1 for Ollama on a laptop.
+  BULK_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(2),
 });
 
 const result = envSchema.safeParse(process.env);
