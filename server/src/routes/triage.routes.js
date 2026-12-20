@@ -1,9 +1,10 @@
-// /api/triage: triage a pasted email, list results (most important first), get one, delete one.
+// /api/triage: triage a pasted email, list results (most important first), get one,
+// mark it done/open (job tracker), delete one.
 // Every query filters by req.clientId, so a browser only ever sees its own emails.
 
 import { Router } from "express";
 import mongoose from "mongoose";
-import { EmailInputSchema, ListQuerySchema } from "../schemas/email.schema.js";
+import { EmailInputSchema, ListQuerySchema, UpdateTriageSchema } from "../schemas/email.schema.js";
 import { triageEmail } from "../services/triage.service.js";
 import { Triage, priorityRank } from "../models/Triage.js";
 import { HttpError } from "../utils/publicError.js";
@@ -38,14 +39,15 @@ triageRouter.post("/", async (req, res) => {
   res.status(201).json(doc);
 });
 
-// GET /api/triage?category=interview_invite&limit=50  →  most important first, then newest
+// GET /api/triage?status=open&category=interview_invite&limit=50  →  most important first, then newest
 triageRouter.get("/", async (req, res) => {
-  const { category, limit } = ListQuerySchema.parse(req.query);
+  const { category, status, limit } = ListQuerySchema.parse(req.query);
   const filter = { clientId: req.clientId };
   if (category) filter["result.category"] = category;
+  if (status !== "all") filter.status = status;
 
   const items = await Triage.find(filter)
-    .sort({ priorityRank: 1, createdAt: -1 })
+    .sort({ status: -1, priorityRank: 1, createdAt: -1 }) // "open" before "done" (o > d), then by importance
     .limit(limit)
     .select("-email.body") // the list doesn't need full email bodies; GET /:id has them
     .lean();
@@ -66,6 +68,14 @@ async function findOwn(req) {
 // GET /api/triage/:id  →  the full entry, including the email body
 triageRouter.get("/:id", async (req, res) => {
   res.json(await findOwn(req));
+});
+
+// PATCH /api/triage/:id  { status: "done" | "open" }  →  the updated entry
+triageRouter.patch("/:id", async (req, res) => {
+  const changes = UpdateTriageSchema.parse(req.body);
+  const doc = await findOwn(req);
+  const updated = await Triage.findByIdAndUpdate(doc._id, changes, { new: true, runValidators: true }).lean();
+  res.json(updated);
 });
 
 // DELETE /api/triage/:id  →  204

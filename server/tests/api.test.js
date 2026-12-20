@@ -178,6 +178,50 @@ describe("GET /api/triage (the dashboard list)", () => {
   });
 });
 
+describe("PATCH /api/triage/:id (job tracker)", () => {
+  let id;
+  beforeAll(async () => {
+    await mongoose.connection.collection("triages").deleteMany({});
+    aiAnswers(validTriage());
+    const res = await request(app).post("/api/triage").set(as(A)).send(email);
+    expect(res.status).toBe(201);
+    expect(res.body.status).toBe("open"); // new entries start open
+    id = res.body._id;
+  });
+
+  it("marks an entry done, which hides it from the default (open) list", async () => {
+    const res = await request(app).patch(`/api/triage/${id}`).set(as(A)).send({ status: "done" });
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("done");
+
+    expect((await request(app).get("/api/triage").set(as(A))).body.items).toHaveLength(0);
+    expect((await request(app).get("/api/triage?status=done").set(as(A))).body.items).toHaveLength(1);
+    expect((await request(app).get("/api/triage?status=all").set(as(A))).body.items).toHaveLength(1);
+  });
+
+  it("can reopen it", async () => {
+    const res = await request(app).patch(`/api/triage/${id}`).set(as(A)).send({ status: "open" });
+    expect(res.body.status).toBe("open");
+  });
+
+  it("refuses to change anything except status", async () => {
+    const res = await request(app).patch(`/api/triage/${id}`).set(as(A)).send({ status: "done", clientId: B });
+    expect(res.status).toBe(400);
+    const res2 = await request(app).patch(`/api/triage/${id}`).set(as(A)).send({ result: { priority: "low" } });
+    expect(res2.status).toBe(400);
+  });
+
+  it("refuses an unknown status", async () => {
+    const res = await request(app).patch(`/api/triage/${id}`).set(as(A)).send({ status: "archived" });
+    expect(res.status).toBe(400);
+  });
+
+  it("another browser can't change it", async () => {
+    const res = await request(app).patch(`/api/triage/${id}`).set(as(B)).send({ status: "done" });
+    expect(res.status).toBe(404);
+  });
+});
+
 describe("GET and DELETE /api/triage/:id", () => {
   let id;
   beforeAll(async () => {

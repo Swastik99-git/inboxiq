@@ -5,6 +5,8 @@ import { CATEGORIES, PRIORITIES, SENTIMENTS } from "../schemas/triage.schema.js"
 
 // MongoDB sorts strings alphabetically ("high" < "low" < "medium" < "urgent"),
 // which is NOT importance order. So we also store a number: urgent = 0 ... low = 3.
+export const STATUSES = ["open", "done"];
+
 export const priorityRank = (priority) => PRIORITIES.indexOf(priority);
 
 const triageSchema = new mongoose.Schema(
@@ -35,6 +37,8 @@ const triageSchema = new mongoose.Schema(
       draftReply: { type: String, default: null },
     },
     priorityRank: { type: Number, required: true, min: 0, max: PRIORITIES.length - 1 },
+    // Job-tracker state, set by you in the dashboard: "done" = handled (replied, test finished...).
+    status: { type: String, enum: STATUSES, default: "open" },
 
     // How the result was made: needed later to compare prompt versions and costs.
     meta: {
@@ -49,7 +53,7 @@ const triageSchema = new mongoose.Schema(
 );
 
 // The dashboard query: "my emails, most important first, newest first".
-triageSchema.index({ clientId: 1, priorityRank: 1, createdAt: -1 });
+triageSchema.index({ clientId: 1, status: 1, priorityRank: 1, createdAt: -1 });
 
 // One Gmail message can be saved only once per owner. "partial" = the rule only
 // applies to entries that HAVE a gmailId (pasted emails don't).

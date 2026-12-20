@@ -13,5 +13,10 @@ export const EmailInputSchema = z.object({
 // Query string for GET /api/triage. Values arrive as strings, so coerce numbers.
 export const ListQuerySchema = z.object({
   category: z.enum(CATEGORIES).optional(),
+  status: z.enum(["open", "done", "all"]).default("open"), // the dashboard shows open items unless asked
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
+
+// PATCH /api/triage/:id: the only thing you can change is the tracker status.
+// (.strict() rejects unknown fields, so nobody can overwrite the AI result or clientId this way.)
+export const UpdateTriageSchema = z.object({ status: z.enum(["open", "done"]) }).strict();

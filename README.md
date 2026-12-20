@@ -5,8 +5,10 @@ job alerts, rejections and, hidden among them, the emails that matter: a recruit
 an interview slot to confirm, a coding test that expires on Sunday.
 
 InboxIQ reads each email and returns **validated JSON**: category, priority, sentiment, company, role,
-deadline, a one-line summary, action items and a draft reply. A dashboard sorted by priority (coming in
-Milestone 7) turns that into a job tracker. **It never sends anything itself:** you read the draft and decide.
+deadline, a one-line summary, action items and a draft reply. A dashboard sorted by priority
+turns that into a job tracker (To do / Done). **It never sends anything itself:** you read the draft and decide.
+
+![InboxIQ dashboard with a made-up interview email and its draft reply](docs/dashboard.jpg)
 
 Project 2 of my AI-engineering roadmap (Phase 2: prompt engineering and structured outputs).
 
@@ -24,10 +26,12 @@ Project 2 of my AI-engineering roadmap (Phase 2: prompt engineering and structur
 ## How it works
 
 ```
-React (Milestone 7) ──▶ POST /api/triage { from, subject, body }
+React dashboard     ──▶ POST /api/triage { from, subject, body }
    Zod checks the request ──▶ triage (below) ──▶ save to MongoDB ──▶ 201 + result
-GET /api/triage            ──▶ your emails, most important first (urgent → low), newest first
+GET /api/triage            ──▶ your open emails, most important first (urgent → low), newest first
+                              (?status=done|all, ?category=interview_invite ...)
 GET /api/triage/:id        ──▶ one entry with the full email
+PATCH /api/triage/:id      ──▶ { status: "done" | "open" } (job tracker)
 DELETE /api/triage/:id     ──▶ remove it
 ```
 
@@ -63,6 +67,7 @@ sample email ──▶ prompt v4 (rules + 6 few-shot examples + email inside <em
 | `server/evals/dataset.js` | The **eval set**: 20 made-up emails with the expected category, priority and needsReply, plus the labelling policy. Includes a prompt injection, a scam, a Hinglish email and "looks important but isn't" alerts. |
 | `server/evals/score.js` | Marks answers against the labels: exact, "within one priority level", and **important emails buried** (urgent/high shown as medium/low: the worst mistake for a job seeker). |
 | `server/scripts/eval.js` | Runs a prompt version on the eval set, prints every mistake and a score card, saves a report in `server/evals/results/`. |
+| `client/` | React 19 + Vite + Tailwind v4 dashboard: paste form, list grouped Urgent → Low, To do / Done / All tabs, category filter, details panel (full email, draft reply with Copy, how it was made), Mark done, Client ID switch to see your Gmail imports. Email text is always rendered as plain text, never as HTML. |
 | `server/scripts/triage-samples.js` | Runs the samples and prints each result, its retries and a summary table. |
 | `server/scripts/demo-retry.js` | Breaks the output **on purpose** with a real model (a sabotaged prompt) and shows Zod + retry fixing it. |
 | `server/tests/` | Vitest tests with a **fake LLM** (free, no network): schema-breaking tests, the retry flow, and API tests with Supertest against a separate `inboxiq-test` database. |
@@ -74,6 +79,8 @@ cd server
 npm install
 cp .env.example .env      # then add your free Groq key, or switch to Ollama
 npm run dev               # the API on http://localhost:5000 (needs local MongoDB)
+# in a second terminal:
+cd client && npm install && npm run dev   # the dashboard on http://localhost:5173
 npm run triage:samples    # all six samples, no server needed
 npm run triage:samples -- s6   # one email by id
 npm run demo:retry        # watch a broken answer get caught and fixed
@@ -184,6 +191,15 @@ Lessons:
   I then **chose v4 as the default (2026-12-20)** because it is better or equal on every quality number. The
   costs: ~6 s more per email locally and ~3× the tokens (free on Ollama; on Groq, input tokens don't count toward the 1,000 output-tokens-per-minute limit).
 
+## What Milestone 7 showed (2026-12-20)
+
+- The dashboard works end to end on made-up emails: paste → `Urgent` section with deadline and action items →
+  details with the draft reply → **Mark done** moves it to the Done tab.
+- **To see your Gmail imports**, open ⚙ Client ID and paste `OWNER_CLIENT_ID` from `server/.env`. Each browser
+  otherwise gets its own random ID and sees only its own list.
+- Emails are written by strangers, so the UI shows them as text only (React escapes it; no `dangerouslySetInnerHTML`).
+- Found while testing in the browser: Escape didn't close the details panel. Fixed.
+
 ## Progress
 
 - [x] **Milestone 1:** prompt v1 + JSON-schema output on made-up sample emails
@@ -192,11 +208,11 @@ Lessons:
 - [x] **Milestone 4:** Gmail import, read-only (`gmail.readonly`), local only: Ollama + local MongoDB, token gitignored (tested with made-up Gmail data, then run on my real inbox)
 - [x] **Milestone 5:** eval set of 20 labelled made-up emails + eval script; score v1
 - [x] **Milestone 6:** prompt versions v2–v4 (rules, few-shot, ordered steps + sandwich) measured against v1. v4 is best on the local model (14/20 vs 11/20), but buried emails stayed at 3. I chose v4 as the default anyway
-- [ ] Milestone 7: React dashboard sorted by priority (job tracker)
+- [x] **Milestone 7:** React dashboard sorted by priority (job tracker: To do / Done)
 - [ ] Milestone 8: bulk mode
 - [ ] Milestone 9: eval in CI (GitHub Actions) + deploy a demo with made-up emails only
 
 ## Stack (all ₹0)
 
 Node 26 LTS (22+ required), `openai` npm package (against Groq or Ollama), Zod 4, Express 5, Mongoose 9, helmet, cors,
-express-rate-limit, `@googleapis/gmail` + `google-auth-library`, Vitest + Supertest. Coming later: React 19 + Vite + Tailwind v4; Vercel + Render + MongoDB Atlas M0.
+express-rate-limit, `@googleapis/gmail` + `google-auth-library`, Vitest + Supertest; React 19 + Vite + Tailwind v4. Coming later: Vercel + Render + MongoDB Atlas M0.
