@@ -1,1 +1,114 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter"; /* self-hosted: no request to Google Fonts */
+
+/* Dark mode is switched by a "dark" class on <html> (set by useTheme + a tiny script in index.html). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Theme tokens: every colour the UI uses, for light and dark ---------- */
+:root {
+  color-scheme: light;
+  --app-bg: #ffffff;
+  --app-sidebar: #f8f8f9;
+  --app-surface: #ffffff;
+  --app-surface-2: #f4f4f5;
+  --app-line: #e4e4e7;
+  --app-fg: #18181b;
+  --app-muted: #52525b; /* 7.7:1 on white */
+  --app-subtle: #6b6b74; /* 5.3:1 on white: AA for small text */
+  --app-accent: #4f46e5;
+  --app-accent-hover: #4338ca;
+  --app-accent-fg: #ffffff;
+  --app-accent-soft: #eef2ff;
+  --app-ring: #6366f1;
+  --app-elev-1: 0 1px 2px rgb(24 24 27 / 0.04);
+  --app-elev-2: 0 6px 16px -4px rgb(24 24 27 / 0.08), 0 2px 4px rgb(24 24 27 / 0.04);
+}
+
+.dark {
+  color-scheme: dark;
+  --app-bg: #0c0c0e;
+  --app-sidebar: #111114;
+  --app-surface: #141417;
+  --app-surface-2: #1d1d21;
+  --app-line: #2a2a2f;
+  --app-fg: #f4f4f5;
+  --app-muted: #b4b4bc; /* 9:1 on surface */
+  --app-subtle: #8f8f99; /* 5.6:1 on surface */
+  --app-accent: #818cf8;
+  --app-accent-hover: #a5b4fc;
+  --app-accent-fg: #0c0c0e;
+  --app-accent-soft: rgb(129 140 248 / 0.14);
+  --app-ring: #818cf8;
+  --app-elev-1: 0 1px 2px rgb(0 0 0 / 0.5);
+  --app-elev-2: 0 8px 20px -6px rgb(0 0 0 / 0.7), 0 2px 4px rgb(0 0 0 / 0.4);
+}
+
+/* Expose the tokens to Tailwind: bg-bg, bg-sidebar, text-fg, text-muted, border-line, bg-accent, shadow-lift ... */
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-bg: var(--app-bg);
+  --color-sidebar: var(--app-sidebar);
+  --color-surface: var(--app-surface);
+  --color-surface-2: var(--app-surface-2);
+  --color-line: var(--app-line);
+  --color-fg: var(--app-fg);
+  --color-muted: var(--app-muted);
+  --color-subtle: var(--app-subtle);
+  --color-accent: var(--app-accent);
+  --color-accent-hover: var(--app-accent-hover);
+  --color-accent-fg: var(--app-accent-fg);
+  --color-accent-soft: var(--app-accent-soft);
+  --shadow-soft: var(--app-elev-1);
+  --shadow-lift: var(--app-elev-2);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv11", "ss01"; /* Inter's cleaner "a" and "1" */
+  }
+  body {
+    @apply bg-bg font-sans text-fg;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  /* One visible focus ring for every keyboard-focused control. */
+  :focus-visible {
+    outline: 2px solid var(--app-ring);
+    outline-offset: 2px;
+  }
+  kbd {
+    @apply rounded border border-line bg-surface-2 px-1 font-sans text-[11px] text-subtle;
+  }
+}
+
+/* ---------- Micro-interactions ---------- */
+@keyframes check-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes toast-in {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes dialog-in {
+  from { transform: translateY(-8px) scale(0.98); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@utility animate-check-pop { animation: check-pop 220ms ease-out both; }
+@utility animate-toast-in { animation: toast-in 180ms ease-out both; }
+@utility animate-overlay-in { animation: overlay-in 150ms ease-out both; }
+@utility animate-dialog-in { animation: dialog-in 180ms ease-out both; }
+
+/* Respect "reduce motion" in the operating system. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

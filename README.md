@@ -67,7 +67,7 @@ sample email ──▶ prompt v4 (rules + 6 few-shot examples + email inside <em
 | `server/evals/dataset.js` | The **eval set**: 20 made-up emails with the expected category, priority and needsReply, plus the labelling policy. Includes a prompt injection, a scam, a Hinglish email and "looks important but isn't" alerts. |
 | `server/evals/score.js` | Marks answers against the labels: exact, "within one priority level", and **important emails buried** (urgent/high shown as medium/low: the worst mistake for a job seeker). |
 | `server/scripts/eval.js` | Runs a prompt version on the eval set, prints every mistake and a score card, saves a report in `server/evals/results/`. |
-| `client/` | React 19 + Vite + Tailwind v4 dashboard: paste form, list grouped Urgent → Low, To do / Done / All tabs, category filter, details panel (full email, draft reply with Copy, how it was made), Mark done, Client ID switch to see your Gmail imports. Email text is always rendered as plain text, never as HTML. |
+| `client/` | React 19 + Vite + Tailwind v4 dashboard. App shell: sidebar (To do / Done / All / Snoozed with counts, categories as nav), top bar with search, rows grouped by priority (sticky, collapsible groups). Click a row to open details inline (next steps, draft reply with Copy, original email). Hover actions: Mark done, Open, Snooze. Triage composer as a modal (Ctrl/⌘ K). Light and dark mode, toasts with Undo, keyboard shortcuts, mobile layout. Email text is always rendered as plain text, never as HTML. |
 | `server/scripts/triage-samples.js` | Runs the samples and prints each result, its retries and a summary table. |
 | `server/scripts/demo-retry.js` | Breaks the output **on purpose** with a real model (a sabotaged prompt) and shows Zod + retry fixing it. |
 | `server/tests/` | Vitest tests with a **fake LLM** (free, no network): schema-breaking tests, the retry flow, and API tests with Supertest against a separate `inboxiq-test` database. |
@@ -199,6 +199,17 @@ Lessons:
   otherwise gets its own random ID and sees only its own list.
 - Emails are written by strangers, so the UI shows them as text only (React escapes it; no `dangerouslySetInnerHTML`).
 - Found while testing in the browser: Escape didn't close the details panel. Fixed.
+
+### Dashboard redesign (2026-12-20)
+
+A premium-feel redesign of the presentation layer only; the API and data flow are unchanged.
+
+- **Keyboard:** `j`/`k` move · `o` or Enter open · `e` mark done · `/` search · `Ctrl/⌘ K` triage · `Esc` close
+- **Snooze** hides an email from To do until tomorrow 9:00. The API has no snooze, so it is stored in this browser only.
+- **Theme:** colours are CSS variables (`client/src/index.css`) with light and dark sets; the toggle is in the sidebar.
+- **No company logos on purpose:** fetching logos from a third-party service would tell it which companies email you,
+  so rows show initial avatars instead. The Inter font is self-hosted for the same reason.
+- New packages: `lucide-react` (icons), `@fontsource-variable/inter` (font files bundled with the app).
 
 ## Progress
 

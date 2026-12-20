@@ -1,91 +1,274 @@
-// InboxIQ dashboard: paste an email → see everything sorted by priority → handle it → mark done.
+// InboxIQ dashboard: an app shell with a sidebar (views + categories), a top bar
+// (search + Triage), and the email list grouped by priority.
+// Data flow is unchanged: the same API calls through useTriages.
 
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTriages } from "./hooks/useTriages.js";
-import PasteForm from "./components/PasteForm.jsx";
-import TriageCard from "./components/TriageCard.jsx";
-import DetailPanel from "./components/DetailPanel.jsx";
-import ClientIdSettings from "./components/ClientIdSettings.jsx";
+import { useSnooze } from "./hooks/useSnooze.js";
+import { useTheme } from "./hooks/useTheme.js";
+import { useToasts } from "./hooks/useToasts.js";
+import Sidebar from "./components/Sidebar.jsx";
+import MobileNav from "./components/MobileNav.jsx";
+import TopBar from "./components/TopBar.jsx";
+import EmailList from "./components/EmailList.jsx";
+import Composer from "./components/Composer.jsx";
+import Toasts from "./components/Toasts.jsx";
+import { VIEWS } from "./components/views.js";
 import { CATEGORY, PRIORITY, PRIORITY_ORDER } from "./utils/labels.js";
 
-const STATUS_TABS = [
-  ["open", "To do"],
-  ["done", "Done"],
-  ["all", "All"],
-];
+const LEAVE_MS = 220; // the fade + slide when a row is marked done
+
+function matchesSearch(item, q) {
+  if (!q) return true;
+  const r = item.result;
+  return [item.email.subject, item.email.from, r.company, r.role, r.summary, CATEGORY[r.category].label]
+    .filter(Boolean)
+    .some((text) => text.toLowerCase().includes(q));
+}
+
+function isTyping(el) {
+  return el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+}
 
 export default function App() {
-  const { items, loading, error, filters, setFilters, refresh, create, setStatus, remove } = useTriages();
-  const [openId, setOpenId] = useState(null);
+  const { items, loading, error, refresh, create, setStatus, remove } = useTriages();
+  const snooze = useSnooze();
+  const { theme, toggle: toggleTheme } = useTheme();
+  const { toasts, push, dismiss } = useToasts();
 
-  // The API already sorts by priority; here we just split the list into sections.
-  const groups = PRIORITY_ORDER.map((p) => ({ priority: p, items: items.filter((i) => i.result.priority === p) })).filter(
-    (g) => g.items.length
+  const [view, setView] = useState("todo");
+  const [category, setCategory] = useState("");
+  const [query, setQuery] = useState("");
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [expandedId, setExpandedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const [leaving, setLeaving] = useState(() => new Set());
+  const [collapsed, setCollapsed] = useState(() => new Set());
+  const searchRef = useRef(null);
+
+  // Show a load error as a toast instead of an empty page.
+  useEffect(() => {
+    if (error) push({ tone: "error", message: `Could not load emails: ${error}`, duration: 8000 });
+  }, [error, push]);
+
+  // ----- what each view contains -----
+  const inView = useCallback(
+    (item, v) => {
+      if (v === "done") return item.status === "done";
+      if (v === "all") return true;
+      if (v === "snoozed") return item.status === "open" && snooze.isSnoozed(item._id);
+      return item.status === "open" && !snooze.isSnoozed(item._id); // todo
+    },
+    [snooze]
   );
 
-  const act = (fn) => (...args) => fn(...args).catch((err) => alert(err.message));
+  const viewCounts = useMemo(() => Object.fromEntries(VIEWS.map((v) => [v.id, items.filter((i) => inView(i, v.id)).length])), [items, inView]);
+
+  const categoryCounts = useMemo(() => {
+    const counts = {};
+    for (const i of items) if (inView(i, view)) counts[i.result.category] = (counts[i.result.category] ?? 0) + 1;
+    return counts;
+  }, [items, view, inView]);
+
+  const q = query.trim().toLowerCase();
+  const visible = useMemo(
+    () => items.filter((i) => inView(i, view) && (!category || i.result.category === category) && matchesSearch(i, q)),
+    [items, view, category, q, inView]
+  );
+
+  // The API already sorts by status, priority and date; here we only split into groups.
+  const groups = PRIORITY_ORDER.map((p) => ({ priority: p, items: visible.filter((i) => i.result.priority === p) })).filter((g) => g.items.length);
+
+  // The rows in screen order (for j / k), skipping collapsed groups.
+  const order = groups.filter((g) => !collapsed.has(g.priority)).flatMap((g) => g.items.map((i) => i._id));
+
+  // ----- actions -----
+  const fail = (err) => push({ tone: "error", message: err.message });
+
+  async function handleCreate(email) {
+    const saved = await create(email);
+    const p = PRIORITY[saved.result.priority].label;
+    push({ tone: "success", message: `Triaged as ${p} · ${CATEGORY[saved.result.category].label}` });
+    setView("todo");
+    setCategory("");
+    setQuery("");
+    setSelectedId(saved._id);
+  }
+
+  function markDone(id) {
+    // Play the check + fade/slide first, then update the list.
+    setLeaving((s) => new Set(s).add(id));
+    setTimeout(() => {
+      setStatus(id, "done").catch(fail);
+      snooze.unsnooze(id);
+      setLeaving((s) => {
+        const n = new Set(s);
+        n.delete(id);
+        return n;
+      });
+      if (expandedId === id) setExpandedId(null);
+      push({ tone: "success", message: "Marked done", action: { label: "Undo", run: () => setStatus(id, "open").catch(fail) } });
+    }, LEAVE_MS);
+  }
+
+  function reopen(id) {
+    setStatus(id, "open").catch(fail);
+    push({ tone: "info", message: "Moved back to To do" });
+  }
+
+  function snoozeOne(id) {
+    snooze.snooze(id);
+    push({ tone: "info", message: "Snoozed until tomorrow 9:00", action: { label: "Undo", run: () => snooze.unsnooze(id) } });
+  }
+
+  async function deleteOne(id) {
+    setExpandedId(null);
+    try {
+      await remove(id);
+      snooze.unsnooze(id);
+      push({ tone: "info", message: "Deleted from InboxIQ" });
+    } catch (err) {
+      fail(err);
+    }
+  }
+
+  function changeView(v) {
+    setView(v);
+    setExpandedId(null);
+  }
+
+  // ----- keyboard: j/k move, o/Enter open, e done, / search, Ctrl/⌘ K triage, Esc close -----
+  useEffect(() => {
+    function onKey(e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setComposerOpen(true);
+        return;
+      }
+      if (composerOpen || e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (isTyping(e.target)) {
+        if (e.key === "Escape" && e.target === searchRef.current) {
+          setQuery("");
+          searchRef.current.blur();
+        }
+        return;
+      }
+
+      const at = order.indexOf(selectedId);
+      const focusRow = (id) => {
+        setSelectedId(id);
+        const el = document.getElementById(`row-${id}`);
+        el?.focus({ preventScroll: true });
+        el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      };
+
+      switch (e.key) {
+        case "j":
+        case "ArrowDown":
+          if (!order.length) return;
+          e.preventDefault();
+          focusRow(order[Math.min(at + 1, order.length - 1)]);
+          break;
+        case "k":
+        case "ArrowUp":
+          if (!order.length) return;
+          e.preventDefault();
+          focusRow(order[Math.max(at - 1, 0)]);
+          break;
+        case "o":
+          if (selectedId) setExpandedId((x) => (x === selectedId ? null : selectedId));
+          break;
+        case "e": {
+          const item = items.find((i) => i._id === selectedId);
+          if (item && item.status === "open") {
+            focusRow(order[at + 1] ?? order[at - 1] ?? selectedId); // keep a row selected after it leaves
+            markDone(item._id);
+          }
+          break;
+        }
+        case "/":
+          e.preventDefault();
+          searchRef.current?.focus();
+          break;
+        case "Escape":
+          setExpandedId(null);
+          break;
+        default:
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const title = category ? CATEGORY[category].label : VIEWS.find((v) => v.id === view).label;
+  const nav = {
+    view,
+    onView: changeView,
+    viewCounts,
+    category,
+    onCategory: setCategory,
+    theme,
+    onToggleTheme: toggleTheme,
+    onClientIdChanged: () => {
+      setExpandedId(null);
+      refresh();
+    },
+  };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 px-4 py-6">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">InboxIQ</h1>
-          <p className="text-sm text-slate-500">Your job-search inbox, sorted by what needs you first.</p>
-        </div>
-        <ClientIdSettings onChanged={refresh} />
-      </header>
+    <div className="flex min-h-screen bg-bg text-fg">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">
+        Skip to emails
+      </a>
 
-      <PasteForm onSubmit={create} />
+      <Sidebar {...nav} categoryCounts={categoryCounts} />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm">
-          {STATUS_TABS.map(([value, label]) => (
-            <button
-              key={value}
-              onClick={() => setFilters((f) => ({ ...f, status: value }))}
-              className={`rounded-md px-3 py-1 ${filters.status === value ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <select
-          value={filters.category}
-          onChange={(e) => setFilters((f) => ({ ...f, category: e.target.value }))}
-          className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
-          aria-label="Filter by category"
-        >
-          <option value="">All categories</option>
-          {Object.entries(CATEGORY).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <span className="ml-auto text-sm text-slate-500">{loading ? "Loading…" : `${items.length} email(s)`}</span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <MobileNav {...nav} />
+        <TopBar ref={searchRef} query={query} onQuery={setQuery} onTriage={() => setComposerOpen(true)} title={title} count={visible.length} />
+
+        <main id="main" className="mx-auto w-full max-w-[960px] flex-1 px-4 pb-16 pt-4 sm:px-6">
+          <EmailList
+            groups={groups}
+            loading={loading}
+            view={view}
+            filtered={Boolean(category || q)}
+            onClearFilters={() => {
+              setCategory("");
+              setQuery("");
+            }}
+            onTriage={() => setComposerOpen(true)}
+            collapsed={collapsed}
+            onToggleGroup={(p) =>
+              setCollapsed((s) => {
+                const n = new Set(s);
+                n.has(p) ? n.delete(p) : n.add(p);
+                return n;
+              })
+            }
+            rowProps={(item) => ({
+              selected: selectedId === item._id,
+              expanded: expandedId === item._id,
+              leaving: leaving.has(item._id),
+              snoozedUntil: snooze.isSnoozed(item._id) ? snooze.until(item._id) : null,
+              onSelect: () => setSelectedId(item._id),
+              onToggle: () => {
+                setSelectedId(item._id);
+                setExpandedId((x) => (x === item._id ? null : item._id));
+              },
+              onDone: () => markDone(item._id),
+              onReopen: () => reopen(item._id),
+              onSnooze: () => snoozeOne(item._id),
+              onUnsnooze: () => snooze.unsnooze(item._id),
+              onDelete: deleteOne,
+            })}
+          />
+        </main>
       </div>
 
-      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">Could not load: {error}</p>}
-
-      {!loading && !error && items.length === 0 && (
-        <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-          Nothing here yet. Paste an email above, or run <code>npm run gmail:import</code> and use your owner Client ID.
-        </p>
-      )}
-
-      {groups.map((g) => (
-        <section key={g.priority} className="space-y-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-500">
-            <span className={`h-2 w-2 rounded-full ${PRIORITY[g.priority].dot}`} />
-            {PRIORITY[g.priority].label} ({g.items.length})
-          </h2>
-          {g.items.map((item) => (
-            <TriageCard key={item._id} item={item} onOpen={setOpenId} onToggleDone={act(setStatus)} />
-          ))}
-        </section>
-      ))}
-
-      {openId && <DetailPanel id={openId} onClose={() => setOpenId(null)} onDelete={remove} />}
+      <Composer open={composerOpen} onClose={() => setComposerOpen(false)} onSubmit={handleCreate} />
+      <Toasts toasts={toasts} onDismiss={dismiss} />
     </div>
   );
 }
