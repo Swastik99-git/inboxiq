@@ -37,7 +37,7 @@ That keeps demo visitors apart; it is **not** real login.
 Inside the triage step:
 
 ```
-sample email ──▶ prompt v1 (rules + email inside <email> XML tags)
+sample email ──▶ prompt v4 (rules + 6 few-shot examples + email inside <email> XML tags + reminder)
              ──▶ LLM with response_format: json_schema (schema generated from Zod)
              ──▶ JSON.parse ──▶ Zod safeParse ──▶ result
                     │ broken? (cut off / not JSON / breaks a rule / provider rejected it)
@@ -58,7 +58,7 @@ sample email ──▶ prompt v1 (rules + email inside <email> XML tags)
 | `server/src/schemas/email.schema.js` | Zod rules for what a client may send (body required, max 20,000 characters). |
 | `server/src/gmail/` | Gmail import: `auth.js` (OAuth, read-only), `parse.js` (Gmail message → from/subject/body: MIME parts, base64url, HTML → text), `privacyGuard.js` (local-only check), `import.service.js` (fetch → triage → save, skipping emails already imported). |
 | `server/scripts/gmail-auth.js`, `gmail-import.js` | One-time Gmail login, and the import. Setup steps: [docs/gmail-setup.md](docs/gmail-setup.md). |
-| `server/src/prompts/index.js` | Prompt registry: every version by name (`v1`…`v4`). Old versions are never edited or deleted. The default is still `v1` (see Milestone 6). |
+| `server/src/prompts/index.js` | Prompt registry: every version by name (`v1`…`v4`). Old versions are never edited or deleted. The default is **`v4`** (see Milestone 6). |
 | `server/src/prompts/triage.v2.js` … `v4.js` | v2 = clearer rules; v3 = v2 + 5 few-shot examples (sent as earlier chat turns); v4 = v3 + priority as ordered steps + a safety reminder after the email ("sandwich") + 1 more example. |
 | `server/evals/dataset.js` | The **eval set**: 20 made-up emails with the expected category, priority and needsReply, plus the labelling policy. Includes a prompt injection, a scam, a Hinglish email and "looks important but isn't" alerts. |
 | `server/evals/score.js` | Marks answers against the labels: exact, "within one priority level", and **important emails buried** (urgent/high shown as medium/low: the worst mistake for a job seeker). |
@@ -179,8 +179,10 @@ Lessons:
 - **A 1-email difference is noise**, not proof. v4's +3 is a real signal, but…
 - **…overfitting warning:** v2–v4 were all written *after* looking at mistakes on these same 20 emails.
   To trust v4's score, it should be checked on fresh emails it has never seen (a held-out set).
-- **Default stays `v1` for now:** the target was "more than 11/20 **and** fewer than 3 buried". v4 hits the
-  first, not the second, and changing the target after seeing results would be cheating.
+- **Choosing the default:** the target was "more than 11/20 **and** fewer than 3 buried". v4 hit the first,
+  not the second, so it did not ship automatically: moving the target after seeing results would be cheating.
+  I then **chose v4 as the default (2026-12-20)** because it is better or equal on every quality number. The
+  costs: ~6 s more per email locally and ~3× the tokens (free on Ollama; on Groq, input tokens don't count toward the 1,000 output-tokens-per-minute limit).
 
 ## Progress
 
@@ -189,7 +191,7 @@ Lessons:
 - [x] **Milestone 3:** Express `POST /api/triage` + MongoDB + tests
 - [x] **Milestone 4:** Gmail import, read-only (`gmail.readonly`), local only: Ollama + local MongoDB, token gitignored (tested with made-up Gmail data, then run on my real inbox)
 - [x] **Milestone 5:** eval set of 20 labelled made-up emails + eval script; score v1
-- [x] **Milestone 6:** prompt versions v2–v4 (rules, few-shot, ordered steps + sandwich) measured against v1. v4 is best on the local model (14/20 vs 11/20) but didn't cut buried emails below 3, so the default is still v1
+- [x] **Milestone 6:** prompt versions v2–v4 (rules, few-shot, ordered steps + sandwich) measured against v1. v4 is best on the local model (14/20 vs 11/20), but buried emails stayed at 3. I chose v4 as the default anyway
 - [ ] Milestone 7: React dashboard sorted by priority (job tracker)
 - [ ] Milestone 8: bulk mode
 - [ ] Milestone 9: eval in CI (GitHub Actions) + deploy a demo with made-up emails only

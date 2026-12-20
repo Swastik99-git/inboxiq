@@ -7,7 +7,8 @@ import * as v3 from "./triage.v3.js";
 import * as v4 from "./triage.v4.js";
 
 export const prompts = { v1, v2, v3, v4 };
-export const DEFAULT_PROMPT = "v1";
+// v4 chosen on 2026-12-20: best on the local model (14/20 vs v1 11/20 on the eval set).
+export const DEFAULT_PROMPT = "v4";
 
 export function getPrompt(version = DEFAULT_PROMPT) {
   const prompt = prompts[version];

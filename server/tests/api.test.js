@@ -15,6 +15,7 @@ vi.mock("../src/services/llm.service.js", async (importOriginal) => ({
 }));
 
 const { app } = await import("../src/app.js");
+const { DEFAULT_PROMPT } = await import("../src/prompts/index.js");
 const { completeJson } = await import("../src/services/llm.service.js");
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -79,7 +80,7 @@ describe("POST /api/triage", () => {
     expect(res.body.result.category).toBe("interview_invite");
     expect(res.body.priorityRank).toBe(0); // urgent
     expect(res.body.email.subject).toBe("Interview slot");
-    expect(res.body.meta).toMatchObject({ promptVersion: "v1", attempts: 1, model: "fake-model", totalTokens: 150 });
+    expect(res.body.meta).toMatchObject({ promptVersion: DEFAULT_PROMPT, attempts: 1, model: "fake-model", totalTokens: 150 });
     expect(res.body.clientId).toBe(A);
   });
 

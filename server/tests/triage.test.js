@@ -19,10 +19,12 @@ describe("triageEmail", () => {
     const llm = fakeLlm(rawAnswer(validTriage()));
     await triageEmail(sampleEmail, { complete: llm.complete });
 
-    const [system, user] = llm.calls[0].messages;
+    const msgs = llm.calls[0].messages;
+    const system = msgs[0];
+    const user = msgs.at(-1); // the real email is always the LAST message (few-shot examples come before it)
     expect(system.role).toBe("system");
     expect(system.content).not.toContain(sampleEmail.body);
-    expect(user.content).toMatch(/^<email>[\s\S]*Thursday[\s\S]*<\/email>$/);
+    expect(user.content).toMatch(/^<email>[\s\S]*Thursday[\s\S]*<\/email>/);
   });
 
   it("retries after a broken answer and tells the model what was wrong", async () => {
@@ -34,12 +36,13 @@ describe("triageEmail", () => {
     expect(result.failedAttempts[0].error).toMatch(/priority/);
 
     // The 2nd request = original messages + the bad answer + the feedback.
+    const first = llm.calls[0].messages;
     const retry = llm.calls[1].messages;
-    expect(retry).toHaveLength(4);
-    expect(retry[2]).toMatchObject({ role: "assistant" });
-    expect(retry[2].content).toContain("super urgent");
-    expect(retry[3].role).toBe("user");
-    expect(retry[3].content).toMatch(/previous answer was invalid[\s\S]*priority/);
+    expect(retry).toHaveLength(first.length + 2);
+    expect(retry.at(-2)).toMatchObject({ role: "assistant" });
+    expect(retry.at(-2).content).toContain("super urgent");
+    expect(retry.at(-1).role).toBe("user");
+    expect(retry.at(-1).content).toMatch(/previous answer was invalid[\s\S]*priority/);
   });
 
   it("retries when the provider rejects the answer (Groq json_validate_failed)", async () => {

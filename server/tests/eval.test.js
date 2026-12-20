@@ -5,7 +5,7 @@ import { dataset } from "../evals/dataset.js";
 import { scoreOne, summarize } from "../evals/score.js";
 import { CATEGORIES, PRIORITIES } from "../src/schemas/triage.schema.js";
 import { EmailInputSchema } from "../src/schemas/email.schema.js";
-import { getPrompt, prompts } from "../src/prompts/index.js";
+import { getPrompt, prompts, DEFAULT_PROMPT } from "../src/prompts/index.js";
 
 const want = { category: "interview_invite", priority: "urgent", needsReply: true };
 
@@ -79,9 +79,13 @@ describe("the eval dataset (answer key)", () => {
 });
 
 describe("prompt registry", () => {
+  it("default is v4 (chosen from the Milestone 6 eval; change only with new eval results)", () => {
+    expect(DEFAULT_PROMPT).toBe("v4");
+  });
+
   it("returns a prompt by version and refuses unknown ones", () => {
     expect(getPrompt("v1")).toBe(prompts.v1);
-    expect(getPrompt().version).toBe("v1");
+    expect(getPrompt().version).toBe(DEFAULT_PROMPT);
     expect(() => getPrompt("v99")).toThrow(/Unknown prompt version "v99"/);
   });
 });
