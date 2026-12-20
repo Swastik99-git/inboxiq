@@ -43,6 +43,11 @@ export async function triageEmail(email, { prompt = getPrompt(), maxAttempts = 3
   const started = Date.now();
   const messages = [
     { role: "system", content: prompt.systemPrompt },
+    // Few-shot examples (prompt v3+): earlier "turns" showing a solved email and its JSON.
+    ...(prompt.examples ?? []).flatMap((ex) => [
+      { role: "user", content: prompt.buildUserMessage(ex.email) },
+      { role: "assistant", content: JSON.stringify(ex.result) },
+    ]),
     { role: "user", content: prompt.buildUserMessage(email) },
   ];
   const attempts = []; // what went wrong on each failed try, for logs and debugging

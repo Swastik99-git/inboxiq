@@ -2,8 +2,11 @@
 // result in the database or an eval report can be traced to the exact prompt.
 
 import * as v1 from "./triage.v1.js";
+import * as v2 from "./triage.v2.js";
+import * as v3 from "./triage.v3.js";
+import * as v4 from "./triage.v4.js";
 
-export const prompts = { v1 };
+export const prompts = { v1, v2, v3, v4 };
 export const DEFAULT_PROMPT = "v1";
 
 export function getPrompt(version = DEFAULT_PROMPT) {

@@ -58,7 +58,8 @@ sample email ──▶ prompt v1 (rules + email inside <email> XML tags)
 | `server/src/schemas/email.schema.js` | Zod rules for what a client may send (body required, max 20,000 characters). |
 | `server/src/gmail/` | Gmail import: `auth.js` (OAuth, read-only), `parse.js` (Gmail message → from/subject/body: MIME parts, base64url, HTML → text), `privacyGuard.js` (local-only check), `import.service.js` (fetch → triage → save, skipping emails already imported). |
 | `server/scripts/gmail-auth.js`, `gmail-import.js` | One-time Gmail login, and the import. Setup steps: [docs/gmail-setup.md](docs/gmail-setup.md). |
-| `server/src/prompts/index.js` | Prompt registry: every version by name (`v1`, later `v2`). Old versions are never edited or deleted. |
+| `server/src/prompts/index.js` | Prompt registry: every version by name (`v1`…`v4`). Old versions are never edited or deleted. The default is still `v1` (see Milestone 6). |
+| `server/src/prompts/triage.v2.js` … `v4.js` | v2 = clearer rules; v3 = v2 + 5 few-shot examples (sent as earlier chat turns); v4 = v3 + priority as ordered steps + a safety reminder after the email ("sandwich") + 1 more example. |
 | `server/evals/dataset.js` | The **eval set**: 20 made-up emails with the expected category, priority and needsReply, plus the labelling policy. Includes a prompt injection, a scam, a Hinglish email and "looks important but isn't" alerts. |
 | `server/evals/score.js` | Marks answers against the labels: exact, "within one priority level", and **important emails buried** (urgent/high shown as medium/low: the worst mistake for a job seeker). |
 | `server/scripts/eval.js` | Runs a prompt version on the eval set, prints every mistake and a score card, saves a report in `server/evals/results/`. |
@@ -156,6 +157,31 @@ What the local model got wrong with v1:
 The big model is nearly perfect on this set, so for Groq the eval is "too easy". The local model is
 where prompt v2 has to prove itself: **target for v2 = more than 11/20 all-correct and fewer than 3 buried, on `llama3.2:3b`.**
 
+## What Milestone 6 showed (2026-12-20): v1 vs v2 vs v3 vs v4
+
+| All three correct / important buried | v1 | v2 (rules) | v3 (+ examples) | v4 (+ steps, sandwich) |
+|---|---|---|---|---|
+| Ollama `llama3.2:3b` | 11/20 · 3/10 | 10/20 · 4/10 | 10/20 · 3/10 | **14/20 · 3/10** |
+| Groq `qwen/qwen3.8-27b` | 19/20 · 0/10 | **20/20 · 0/10** | 20/20 · 0/10 | 19/20 · 0/10 ¹ |
+| Tokens for 20 emails (Groq) | 15.5k | 19.2k | 37.3k | 43.8k |
+| Avg time on Ollama | 18.6 s | 17.8 s | 20 s | 24.5 s |
+
+¹ The one v4 miss on Groq was not a wrong answer: Groq rejected the JSON 3 times in a row on `e12`.
+
+Lessons:
+- **When are examples better than instructions?** For the big model, clearer rules alone reached 20/20
+  (v2). Examples doubled the tokens for no gain. For the 3B model, neither better rules (v2) nor examples (v3)
+  helped by themselves. What helped was **structure**: priority as ordered steps, plus the reminder after the email (v4).
+- **Every version fixed the scam** (`e17` is no longer an "offer") and made rejections `low`.
+- **Still wrong in every version on the 3B model:** the prompt injection (`e05`), the Hinglish recruiter
+  (`e18`), the 5-day take-home (`e07`, marked medium), and calling unrelated mail `job_alert`. These look like
+  the limits of a 3B model, not of the prompt.
+- **A 1-email difference is noise**, not proof. v4's +3 is a real signal, but…
+- **…overfitting warning:** v2–v4 were all written *after* looking at mistakes on these same 20 emails.
+  To trust v4's score, it should be checked on fresh emails it has never seen (a held-out set).
+- **Default stays `v1` for now:** the target was "more than 11/20 **and** fewer than 3 buried". v4 hits the
+  first, not the second, and changing the target after seeing results would be cheating.
+
 ## Progress
 
 - [x] **Milestone 1:** prompt v1 + JSON-schema output on made-up sample emails
@@ -163,7 +189,7 @@ where prompt v2 has to prove itself: **target for v2 = more than 11/20 all-corre
 - [x] **Milestone 3:** Express `POST /api/triage` + MongoDB + tests
 - [x] **Milestone 4:** Gmail import, read-only (`gmail.readonly`), local only: Ollama + local MongoDB, token gitignored (tested with made-up Gmail data, then run on my real inbox)
 - [x] **Milestone 5:** eval set of 20 labelled made-up emails + eval script; score v1
-- [ ] Milestone 6: prompt v2 (few-shot) beats v1; prompt versioning
+- [x] **Milestone 6:** prompt versions v2–v4 (rules, few-shot, ordered steps + sandwich) measured against v1. v4 is best on the local model (14/20 vs 11/20) but didn't cut buried emails below 3, so the default is still v1
 - [ ] Milestone 7: React dashboard sorted by priority (job tracker)
 - [ ] Milestone 8: bulk mode
 - [ ] Milestone 9: eval in CI (GitHub Actions) + deploy a demo with made-up emails only
