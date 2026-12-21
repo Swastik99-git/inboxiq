@@ -83,7 +83,16 @@ export default function EmailDetails({ id, onDelete }) {
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-subtle">
         <span>
-          Prompt {meta?.promptVersion} · {meta?.model} · {meta?.attempts} attempt(s) · {Math.round((meta?.ms ?? 0) / 100) / 10}s · {meta?.totalTokens} tokens
+          {[
+            item.source === "demo" && "Sample data (triaged earlier)",
+            meta?.promptVersion && `Prompt ${meta.promptVersion}`,
+            meta?.model,
+            meta?.attempts && `${meta.attempts} attempt(s)`,
+            meta?.ms && `${Math.round(meta.ms / 100) / 10}s`,
+            meta?.totalTokens && `${meta.totalTokens} tokens`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
         <button
           onClick={() => confirm("Delete this entry from InboxIQ? (Your Gmail is not touched.)") && onDelete(id)}

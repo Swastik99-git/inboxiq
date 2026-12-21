@@ -8,6 +8,8 @@ InboxIQ reads each email and returns **validated JSON**: category, priority, sen
 deadline, a one-line summary, action items and a draft reply. A dashboard sorted by priority
 turns that into a job tracker (To do / Done). **It never sends anything itself:** you read the draft and decide.
 
+🔗 **Live demo (made-up emails only):** https://inboxiq-beta.vercel.app
+
 ![InboxIQ dashboard with a made-up interview email and its draft reply](docs/dashboard.jpg)
 
 Project 2 of my AI-engineering roadmap (Phase 2: prompt engineering and structured outputs).
@@ -264,7 +266,7 @@ Also fixed: the repo had been created **public** by mistake; it is now private, 
 - [x] **Milestone 7:** React dashboard sorted by priority (job tracker: To do / Done)
 - [x] **Milestone 8:** bulk mode (rate-limit aware, live progress)
 - [x] **Milestone 9:** eval in CI (GitHub Actions) + public demo, ready to deploy (made-up emails only)
-- [ ] Deploy the demo: your steps in [`docs/deploy.md`](docs/deploy.md) (Atlas, Render, Vercel)
+- [x] **Demo deployed** (2026-12-21): https://inboxiq-beta.vercel.app (Vercel) + Render API + Atlas M0, checked end to end
 
 ## Stack (all ₹0)
 
