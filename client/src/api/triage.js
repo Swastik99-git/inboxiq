@@ -13,3 +13,5 @@ export const setTriageStatus = (id, status) => api(`/api/triage/${id}`, { method
 export const deleteTriage = (id) => api(`/api/triage/${id}`, { method: "DELETE" });
 export const startBulk = (emails) => api("/api/triage/bulk", { method: "POST", body: { emails } });
 export const getBulkJob = (id) => api(`/api/triage/bulk/${id}`);
+export const getConfig = () => api("/api/config");
+export const seedDemo = () => api("/api/demo/seed", { method: "POST" });

@@ -7,6 +7,7 @@ import cors from "cors";
 import { env } from "./config/env.js";
 import { triageRouter } from "./routes/triage.routes.js";
 import { bulkRouter } from "./routes/bulk.routes.js";
+import { configRouter, demoRouter } from "./routes/demo.routes.js";
 import { requireClientId } from "./middleware/clientId.js";
 import { apiLimiter, triageLimiter, bulkLimiter } from "./middleware/rateLimit.js";
 import { errorHandler } from "./middleware/errorHandler.js";
@@ -29,6 +30,8 @@ app.get("/api/health", (req, res) => {
 });
 
 app.use("/api", apiLimiter);
+app.use("/api/config", configRouter);
+app.use("/api/demo", demoRouter);
 app.post("/api/triage", triageLimiter); // stricter: each call costs AI tokens
 app.post("/api/triage/bulk", bulkLimiter);
 

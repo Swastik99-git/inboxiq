@@ -231,6 +231,28 @@ A premium-feel redesign of the presentation layer only; the API and data flow ar
   clock (17 tests); they were not triggered live, to save the day's small request quota.
 - `BULK_CONCURRENCY` (default 2) sets how many emails go to the AI at once; use 1 for Ollama on a laptop.
 
+## What Milestone 9 showed (2026-12-21)
+
+**CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):** GitHub runs two kinds of checks.
+
+| Job | When | What | Cost |
+|---|---|---|---|
+| `test` | every push and pull request | 128 server tests (fake AI, throwaway MongoDB) + client build | free |
+| `eval` | only when prompts, the schema, the triage/LLM service or the eval set change, or by hand | the 20 labelled made-up emails on Groq, with a **gate**: fail if fewer than 17/20 all correct or more than 1 important email buried | ~20 of Groq's 100 daily requests |
+
+- An eval in CI turns "I think the new prompt is fine" into a red ❌ before it ships. The score card appears on the
+  run's summary page and the JSON report is kept as an artifact for 30 days.
+- The eval needs the Groq key as a GitHub secret. Run this yourself (it asks for the key; it never appears on screen or in the repo):
+  `gh secret set GROQ_API_KEY -R Swastik99-git/inboxiq`. Without it, the eval job is skipped with a warning.
+- The eval script now uses the rate gate too, so 20 emails fit Groq's 8,000 tokens/min without 429 errors.
+
+**Public demo ([`docs/deploy.md`](docs/deploy.md)):** Vercel + Render + Atlas M0 + Groq, all free.
+`DEMO_MODE=true` shows a "made-up emails only" banner and offers **Load 10 sample emails**: pre-triaged
+made-up emails from [`server/data/demo-triages.json`](server/data/demo-triages.json), so visitors can explore without
+using the shared AI quota. Bulk jobs are limited to 5 emails there (`BULK_MAX`).
+
+Also fixed: the repo had been created **public** by mistake; it is now private, as chosen. The history was checked: no keys or real emails.
+
 ## Progress
 
 - [x] **Milestone 1:** prompt v1 + JSON-schema output on made-up sample emails
@@ -241,9 +263,10 @@ A premium-feel redesign of the presentation layer only; the API and data flow ar
 - [x] **Milestone 6:** prompt versions v2–v4 (rules, few-shot, ordered steps + sandwich) measured against v1. v4 is best on the local model (14/20 vs 11/20), but buried emails stayed at 3. I chose v4 as the default anyway
 - [x] **Milestone 7:** React dashboard sorted by priority (job tracker: To do / Done)
 - [x] **Milestone 8:** bulk mode (rate-limit aware, live progress)
-- [ ] Milestone 9: eval in CI (GitHub Actions) + deploy a demo with made-up emails only
+- [x] **Milestone 9:** eval in CI (GitHub Actions) + public demo, ready to deploy (made-up emails only)
+- [ ] Deploy the demo: your steps in [`docs/deploy.md`](docs/deploy.md) (Atlas, Render, Vercel)
 
 ## Stack (all ₹0)
 
 Node 26 LTS (22+ required), `openai` npm package (against Groq or Ollama), Zod 4, Express 5, Mongoose 9, helmet, cors,
-express-rate-limit, `@googleapis/gmail` + `google-auth-library`, Vitest + Supertest; React 19 + Vite + Tailwind v4. Coming later: Vercel + Render + MongoDB Atlas M0.
+express-rate-limit, `@googleapis/gmail` + `google-auth-library`, Vitest + Supertest; React 19 + Vite + Tailwind v4, lucide-react; GitHub Actions; demo on Vercel + Render + MongoDB Atlas M0.

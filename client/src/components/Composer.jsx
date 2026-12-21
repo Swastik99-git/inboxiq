@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CornerDownLeft, Layers, Loader2, Mail, ShieldAlert, X } from "lucide-react";
-import { BULK_MAX, splitEmails } from "../utils/splitEmails.js";
+import { splitEmails } from "../utils/splitEmails.js";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 const EMPTY = { from: "", subject: "", body: "" };
@@ -16,7 +16,7 @@ Hi, can you do Tuesday at 11?
 Subject: Your application
 Thanks for applying to the React role...`;
 
-export default function Composer({ open, onClose, onSubmit, onSubmitBulk, bulkRunning }) {
+export default function Composer({ open, onClose, onSubmit, onSubmitBulk, bulkRunning, bulkMax = 20, demoMode = false }) {
   const [mode, setMode] = useState("one");
   const [bulkText, setBulkText] = useState("");
   const [form, setForm] = useState(EMPTY);
@@ -37,7 +37,7 @@ export default function Composer({ open, onClose, onSubmit, onSubmitBulk, bulkRu
 
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
   const bulkEmails = mode === "many" ? splitEmails(bulkText) : [];
-  const tooMany = bulkEmails.length > BULK_MAX;
+  const tooMany = bulkEmails.length > bulkMax;
   const canSubmit = mode === "one" ? Boolean(form.body.trim()) : bulkEmails.length > 0 && !tooMany && !bulkRunning;
 
   async function submit(e) {
@@ -148,9 +148,9 @@ export default function Composer({ open, onClose, onSubmit, onSubmitBulk, bulkRu
             />
             <p id="bulk-help" className={`text-xs ${tooMany ? "text-red-600 dark:text-red-400" : "text-subtle"}`}>
               {bulkEmails.length === 0
-                ? `Separate emails with a line containing only ---. "From:" and "Subject:" lines at the top are optional. Up to ${BULK_MAX}.`
+                ? `Separate emails with a line containing only ---. "From:" and "Subject:" lines at the top are optional. Up to ${bulkMax}.`
                 : tooMany
-                  ? `${bulkEmails.length} emails found: at most ${BULK_MAX} per batch.`
+                  ? `${bulkEmails.length} emails found: at most ${bulkMax} per batch.`
                   : `${bulkEmails.length} email${bulkEmails.length > 1 ? "s" : ""} found: ${bulkEmails
                       .slice(0, 4)
                       .map((e) => e.subject || e.body.slice(0, 24) + "…")
@@ -188,7 +188,7 @@ export default function Composer({ open, onClose, onSubmit, onSubmitBulk, bulkRu
         <div className="flex items-center gap-3 border-t border-line px-5 py-3">
           <p className="flex items-center gap-1.5 text-xs text-subtle">
             <ShieldAlert size={13} aria-hidden className="shrink-0" />
-            Sent to the AI model in server/.env. Paste real emails only when it runs locally (Ollama).
+            {demoMode ? "Public demo: use made-up emails only, never your real ones." : "Sent to the AI model in server/.env. Paste real emails only when it runs locally (Ollama)."}
           </p>
           <button
             disabled={busy || !canSubmit}

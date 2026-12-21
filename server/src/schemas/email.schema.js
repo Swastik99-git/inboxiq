@@ -21,11 +21,11 @@ export const ListQuerySchema = z.object({
 // (.strict() rejects unknown fields, so nobody can overwrite the AI result or clientId this way.)
 export const UpdateTriageSchema = z.object({ status: z.enum(["open", "done"]) }).strict();
 
-// POST /api/triage/bulk: 1 to 20 emails in one go.
-export const BULK_MAX = 20;
-export const BulkInputSchema = z.object({
-  emails: z
-    .array(EmailInputSchema)
-    .min(1, "Add at least one email")
-    .max(BULK_MAX, `At most ${BULK_MAX} emails per batch`),
-});
+// POST /api/triage/bulk: 1 to `max` emails in one go (BULK_MAX in .env, 20 at most).
+export const bulkInputSchema = (max) =>
+  z.object({
+    emails: z
+      .array(EmailInputSchema)
+      .min(1, "Add at least one email")
+      .max(max, `At most ${max} emails per batch`),
+  });

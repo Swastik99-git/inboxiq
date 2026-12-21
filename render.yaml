@@ -1,0 +1,39 @@
+# Render "Blueprint" for the PUBLIC DEMO API (made-up emails only).
+# Your real inbox never goes here: it stays on your PC with Ollama + local MongoDB.
+#
+# Free plan: sleeps after ~15 minutes without traffic; the first request after that
+# takes up to a minute to wake it.
+# Values marked sync: false are secrets: Render asks for them in its dashboard,
+# so they never appear in this file or on GitHub.
+services:
+  - type: web
+    name: inboxiq-demo-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "26"
+      # Demo mode: "made-up emails only" banner + "Load sample emails" (no AI call).
+      - key: DEMO_MODE
+        value: "true"
+      # The Groq free tier (100 requests/day) is shared by every visitor: keep bulk jobs small.
+      - key: BULK_MAX
+        value: "5"
+      - key: BULK_CONCURRENCY
+        value: "2"
+      - key: MONGODB_URI # MongoDB Atlas M0 (free), database name "inboxiq-demo"
+        sync: false
+      - key: CLIENT_ORIGIN # your Vercel URL, e.g. https://inboxiq-demo.vercel.app (no / at the end)
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_API_KEY # your free Groq key
+        sync: false
+      - key: LLM_MODEL
+        value: qwen/qwen3.8-27b

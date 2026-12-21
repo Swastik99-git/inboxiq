@@ -13,7 +13,7 @@ const triageSchema = new mongoose.Schema(
   {
     // Which browser owns this entry (see middleware/clientId.js).
     clientId: { type: String, required: true, index: true },
-    source: { type: String, enum: ["paste", "gmail"], default: "paste" },
+    source: { type: String, enum: ["paste", "gmail", "demo"], default: "paste" }, // demo = sample data (public demo)
     gmailId: { type: String }, // only for source "gmail": stops the same message being imported twice
 
     email: {

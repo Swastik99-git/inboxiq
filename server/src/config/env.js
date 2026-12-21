@@ -43,6 +43,15 @@ const envSchema = z.object({
   // Bulk mode (Milestone 8): how many emails go to the AI at the same time.
   // 2 suits Groq's free tier (8000 tokens/min ≈ 3 emails/min with prompt v4); use 1 for Ollama on a laptop.
   BULK_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(2),
+  // Most emails in one bulk job (the public demo uses a smaller number to save the shared AI quota).
+  BULK_MAX: z.coerce.number().int().min(1).max(20).default(20),
+
+  // Public demo (Milestone 9): shows a "made-up emails only" banner and lets visitors
+  // load pre-triaged sample emails without any AI call. Never set this on your own PC.
+  DEMO_MODE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
 });
 
 const result = envSchema.safeParse(process.env);

@@ -1,0 +1,118 @@
+# Continuous Integration: GitHub runs this on its own computers after every push.
+#
+#   test  → every push and pull request: server tests (fake AI, real MongoDB) + client build. Free, ~1 min.
+#   eval  → ONLY when something that changes the AI's answers changes (prompts, schema, triage
+#           service, eval set), or when started by hand. It calls the real AI (Groq) on the 20
+#           labelled made-up emails and FAILS if quality drops below the gate.
+#           Why not on every push? Groq's free tier allows 100 requests per DAY and one eval
+#           uses ~20 of them.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # "Run workflow" button on the Actions tab (always runs the eval)
+
+permissions:
+  contents: read
+
+concurrency: # a newer push cancels the older run of the same branch
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mongodb: # a throwaway MongoDB just for the tests
+        image: mongo:8
+        ports: ["27017:27017"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Server tests
+        working-directory: server
+        run: |
+          npm ci
+          npm test
+
+      - name: Client build
+        working-directory: client
+        run: |
+          npm ci
+          npm run build
+
+  # Did this push change anything the AI's answers depend on?
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      ai: ${{ steps.diff.outputs.ai }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "ai=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" 2>/dev/null || git diff --name-only HEAD~1 HEAD)
+          echo "$files"
+          if echo "$files" | grep -qE '^server/(src/prompts/|src/schemas/triage\.schema\.js|src/services/(triage|llm)\.service\.js|evals/(dataset|score)\.js|scripts/eval\.js)'; then
+            echo "ai=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ai=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  eval:
+    needs: [test, changes]
+    if: needs.changes.outputs.ai == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # The Groq key lives in GitHub's encrypted secrets (Settings → Secrets → Actions),
+      # never in the code. Only made-up emails are sent.
+      LLM_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      LLM_BASE_URL: https://api.groq.com/openai/v1
+      LLM_MODEL: qwen/qwen3.8-27b
+      MONGODB_URI: mongodb://127.0.0.1:27017/unused # the eval never touches the database
+      NODE_ENV: production
+    steps:
+      - name: Check the Groq key is set
+        run: |
+          if [ -z "$LLM_API_KEY" ]; then
+            echo "::warning::GROQ_API_KEY secret is not set, so the eval was skipped. See README → CI."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@v7
+        if: env.SKIP != '1'
+      - uses: actions/setup-node@v7
+        if: env.SKIP != '1'
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Eval the default prompt (gate)
+        if: env.SKIP != '1'
+        working-directory: server
+        run: |
+          npm ci
+          # v4 scored 19/20 with 0 buried on this model. Allow a little noise, never a real drop.
+          npm run eval -- --min-correct 17 --max-buried 1
+      - name: Keep the report
+        if: always() && env.SKIP != '1'
+        uses: actions/upload-artifact@v7
+        with:
+          name: eval-report
+          path: server/evals/results/*.json
+          retention-days: 30

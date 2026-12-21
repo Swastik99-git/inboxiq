@@ -8,8 +8,6 @@
 //   Subject: Your application
 //   Thanks for applying...
 
-export const BULK_MAX = 20; // same as the server
-
 export function splitEmails(text) {
   return text
     .split(/^\s*-{3,}\s*$/m)

@@ -8,6 +8,8 @@ import { useSnooze } from "./hooks/useSnooze.js";
 import { useTheme } from "./hooks/useTheme.js";
 import { useToasts } from "./hooks/useToasts.js";
 import { useBulkJob } from "./hooks/useBulkJob.js";
+import { useConfig } from "./hooks/useConfig.js";
+import { seedDemo } from "./api/triage.js";
 import Sidebar from "./components/Sidebar.jsx";
 import MobileNav from "./components/MobileNav.jsx";
 import TopBar from "./components/TopBar.jsx";
@@ -37,6 +39,7 @@ export default function App() {
   const snooze = useSnooze();
   const { theme, toggle: toggleTheme } = useTheme();
   const { toasts, push, dismiss } = useToasts();
+  const config = useConfig();
 
   const [view, setView] = useState("todo");
   const [category, setCategory] = useState("");
@@ -109,6 +112,17 @@ export default function App() {
     setCategory("");
     setQuery("");
     setSelectedId(saved._id);
+  }
+
+  // Public demo: sample data without any AI call. Only offered when the whole list is empty.
+  async function loadSamples() {
+    try {
+      const { inserted } = await seedDemo();
+      await refresh({ quiet: true });
+      push({ tone: "success", message: `Loaded ${inserted} sample emails (made up, triaged earlier).` });
+    } catch (err) {
+      fail(err);
+    }
   }
 
   async function handleBulk(emails) {
@@ -251,6 +265,12 @@ export default function App() {
         <MobileNav {...nav} />
         <TopBar ref={searchRef} query={query} onQuery={setQuery} onTriage={() => setComposerOpen(true)} title={title} count={visible.length} />
 
+        {config.demoMode && (
+          <p role="note" className="border-b border-amber-300/50 bg-amber-50 px-4 py-2 text-center text-[13px] text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
+            Public demo: everything here is made up. <strong className="font-semibold">Never paste your real emails.</strong> The free AI quota is shared, so
+            triage may be slow or paused.
+          </p>
+        )}
         <main id="main" className="mx-auto w-full max-w-[960px] flex-1 px-4 pb-16 pt-4 sm:px-6">
           {bulk.job && <BulkProgress job={bulk.job} onDismiss={bulk.dismiss} />}
           <EmailList
@@ -263,6 +283,7 @@ export default function App() {
               setQuery("");
             }}
             onTriage={() => setComposerOpen(true)}
+            onLoadSamples={config.demoMode && items.length === 0 ? loadSamples : null}
             collapsed={collapsed}
             onToggleGroup={(p) =>
               setCollapsed((s) => {
@@ -297,6 +318,8 @@ export default function App() {
         onSubmit={handleCreate}
         onSubmitBulk={handleBulk}
         bulkRunning={bulk.job?.status === "running"}
+        bulkMax={config.bulkMax}
+        demoMode={config.demoMode}
       />
       <Toasts toasts={toasts} onDismiss={dismiss} />
     </div>

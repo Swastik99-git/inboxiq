@@ -87,6 +87,7 @@ export default function EmailRow({ item, selected, expanded, leaving, snoozedUnt
               <CategoryIcon size={11} aria-hidden /> {c.label}
             </Pill>
             {item.source === "gmail" && <Pill>Gmail</Pill>}
+            {item.source === "demo" && <Pill>Sample</Pill>}
             {result.deadline && (
               <Pill className="border-amber-300/60 text-amber-800 dark:border-amber-500/30 dark:text-amber-300">
                 <Clock size={11} aria-hidden /> {result.deadline}

@@ -257,3 +257,15 @@ describe("GET and DELETE /api/triage/:id", () => {
     expect((await request(app).get(`/api/triage/${id}`).set(as(A))).status).toBe(404);
   });
 });
+
+describe("demo routes when DEMO_MODE is off (your own PC)", () => {
+  it("GET /api/config says demoMode false", async () => {
+    const res = await request(app).get("/api/config");
+    expect(res.body).toEqual({ demoMode: false, bulkMax: 20 });
+  });
+
+  it("POST /api/demo/seed → 404", async () => {
+    const res = await request(app).post("/api/demo/seed").set(as(A));
+    expect(res.status).toBe(404);
+  });
+});

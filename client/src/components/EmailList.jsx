@@ -28,7 +28,7 @@ function Skeleton() {
   );
 }
 
-export default function EmailList({ groups, loading, view, filtered, onClearFilters, onTriage, collapsed, onToggleGroup, rowProps }) {
+export default function EmailList({ groups, loading, view, filtered, onClearFilters, onTriage, onLoadSamples, collapsed, onToggleGroup, rowProps }) {
   if (loading) return <Skeleton />;
 
   if (groups.length === 0) {
@@ -43,9 +43,16 @@ export default function EmailList({ groups, loading, view, filtered, onClearFilt
           </button>
         ) : (
           view !== "done" && (
-            <button onClick={onTriage} className="mt-4 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-accent-fg hover:bg-accent-hover">
-              Triage an email
-            </button>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <button onClick={onTriage} className="rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-accent-fg hover:bg-accent-hover">
+                Triage an email
+              </button>
+              {onLoadSamples && (
+                <button onClick={onLoadSamples} className="rounded-lg border border-line px-3 py-1.5 text-[13px] text-fg hover:bg-surface-2">
+                  Load 10 sample emails
+                </button>
+              )}
+            </div>
           )
         )}
       </div>
