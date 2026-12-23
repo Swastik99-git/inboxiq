@@ -132,25 +132,40 @@ export default function App() {
     setQuery("");
   }
 
+  // Saves a status change. The success message appears only AFTER the server has saved it;
+  // if saving fails, useTriages has already put the email back.
+  async function saveStatus(id, status, successToast) {
+    try {
+      await setStatus(id, status);
+      if (successToast) push(successToast);
+      return true;
+    } catch {
+      push({ tone: "error", message: "Could not save the change, so it was undone. Please try again." });
+      return false;
+    }
+  }
+
   function markDone(id) {
     // Play the check + fade/slide first, then update the list.
     setLeaving((s) => new Set(s).add(id));
-    setTimeout(() => {
-      setStatus(id, "done").catch(fail);
-      snooze.unsnooze(id);
+    setTimeout(async () => {
       setLeaving((s) => {
         const n = new Set(s);
         n.delete(id);
         return n;
       });
       if (expandedId === id) setExpandedId(null);
-      push({ tone: "success", message: "Marked done", action: { label: "Undo", run: () => setStatus(id, "open").catch(fail) } });
+      const saved = await saveStatus(id, "done", {
+        tone: "success",
+        message: "Marked done",
+        action: { label: "Undo", run: () => saveStatus(id, "open") },
+      });
+      if (saved) snooze.unsnooze(id);
     }, LEAVE_MS);
   }
 
   function reopen(id) {
-    setStatus(id, "open").catch(fail);
-    push({ tone: "info", message: "Moved back to To do" });
+    saveStatus(id, "open", { tone: "info", message: "Moved back to To do" });
   }
 
   function snoozeOne(id) {
@@ -164,8 +179,8 @@ export default function App() {
       await remove(id);
       snooze.unsnooze(id);
       push({ tone: "info", message: "Deleted from InboxIQ" });
-    } catch (err) {
-      fail(err);
+    } catch {
+      push({ tone: "error", message: "Could not delete the email, so it was put back. Please try again." });
     }
   }
 
