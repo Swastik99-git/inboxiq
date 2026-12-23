@@ -253,7 +253,7 @@ A premium-feel redesign of the presentation layer only; the API and data flow ar
 made-up emails from [`server/data/demo-triages.json`](server/data/demo-triages.json), so visitors can explore without
 using the shared AI quota. Bulk jobs are limited to 5 emails there (`BULK_MAX`).
 
-Also fixed: the repo had been created **public** by mistake; it is now private, as chosen. The history was checked: no keys or real emails.
+This repo is public. Its full history was scanned (2026-12-23): no API keys, `.env` files or Gmail login files.
 
 ## Progress
 

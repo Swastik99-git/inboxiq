@@ -29,7 +29,7 @@ Do them yourself in your own accounts: they involve passwords and API keys.
 
 ## 2. Render (the API)
 
-1. The repo is **private**: in Render, connect GitHub and allow access to `Swastik99-git/inboxiq`.
+1. In Render, connect GitHub and allow access to `Swastik99-git/inboxiq`.
 2. **New → Blueprint**, pick the repo. Render reads [`render.yaml`](../render.yaml) and asks for 3 secrets:
    - `MONGODB_URI` = the Atlas string from step 1
    - `LLM_API_KEY` = your Groq key (console.groq.com → API Keys; a separate key for the demo is a good idea)
@@ -39,7 +39,7 @@ Do them yourself in your own accounts: they involve passwords and API keys.
 
 ## 3. Vercel (the dashboard)
 
-1. **Add New → Project**, import `Swastik99-git/inboxiq` (allow Vercel's GitHub app to see the private repo).
+1. **Add New → Project**, import `Swastik99-git/inboxiq`.
 2. **Root Directory:** `client`. Framework: Vite (detected).
 3. **Environment Variable:** `VITE_API_URL` = your Render URL, **no `/` at the end**.
 4. Deploy and copy the Vercel URL.
